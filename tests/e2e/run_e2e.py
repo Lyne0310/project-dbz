@@ -39,6 +39,11 @@ with sync_playwright() as p:
     page.screenshot(path=f'{SHOTS}/01-connexion-mobile.png')
     page.fill('input[name=email]', 'lyne@test.fr')
     page.fill('input[name=password]', 'mauvais')
+    page.click('.pw-toggle')
+    assert page.get_attribute('input[name=password]', 'type') == 'text'
+    page.click('.pw-toggle')
+    assert page.get_attribute('input[name=password]', 'type') == 'password'
+    ok('bouton œil : afficher / masquer le mot de passe')
     page.click('button[type=submit]')
     expect(page.get_by_text('Adresse e-mail ou mot de passe incorrect.')).to_be_visible()
     ok('mauvais mot de passe : message d’erreur clair')

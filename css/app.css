@@ -440,3 +440,9 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
   #toasts { top: auto; bottom: 24px; left: auto; right: 24px; transform: none; }
 }
 .hero .level-chip { justify-self: start; }
+
+/* Afficher / masquer le mot de passe */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 50px; }
+.pw-toggle { position: absolute; top: 0; right: 2px; height: 100%; width: 46px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 10px; }
+.pw-toggle:hover { color: var(--text); }

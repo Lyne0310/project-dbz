@@ -2,7 +2,7 @@
 import * as api from '../data/api.js';
 import { state, emit, today } from '../core/store.js';
 import { icon } from '../core/icons.js';
-import { esc, toast, confirmDialog, openModal, errorMessage } from '../core/dom.js';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js';
 import { THEMES, getTheme } from '../theme/themes.js';
 import { applyTheme, currentTheme } from '../theme/theme-manager.js';
 import { ageFromBirthDate } from '../logic/dates.js';
@@ -294,6 +294,7 @@ function renderAccount(host) {
         try { await api.updatePassword(f.pw.value); toast('Mot de passe modifié', 'success'); return true; } catch (e) { err.textContent = errorMessage(e); err.hidden = false; return false; }
       } },
     ],
+    onMount: (form) => enhancePasswordFields(form),
   }));
 
   host.querySelector('[data-export]').addEventListener('click', async (e) => {

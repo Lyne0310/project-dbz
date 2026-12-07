@@ -134,3 +134,30 @@ export function floatReward(anchor, text) {
 }
 
 export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Ajoute un bouton « afficher / masquer » à chaque champ mot de passe */
+export function enhancePasswordFields(root = document) {
+  root.querySelectorAll('input[type=password]:not([data-pw-ready])').forEach((input) => {
+    input.dataset.pwReady = '1';
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-toggle';
+    const sync = () => {
+      const shown = input.type === 'text';
+      btn.innerHTML = icon(shown ? 'eyeOff' : 'eye', 19);
+      btn.setAttribute('aria-label', shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+      btn.setAttribute('aria-pressed', String(shown));
+    };
+    btn.addEventListener('click', () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      sync();
+      input.focus();
+    });
+    sync();
+    wrap.appendChild(btn);
+  });
+}

@@ -1,5 +1,5 @@
 import * as api from '../data/api.js';
-import { esc, errorMessage } from '../core/dom.js';
+import { esc, errorMessage, enhancePasswordFields } from '../core/dom.js';
 
 const brand = `<div class="brand"><div class="brand-mark">P</div>project-dbz</div>`;
 
@@ -56,6 +56,7 @@ export function renderAuth(root, { mode = 'login', message = null } = {}) {
     </div>`;
 
   const form = root.querySelector('form');
+  enhancePasswordFields(form);
   const errBox = form.querySelector('[data-err]');
   const btn = form.querySelector('button[type=submit]');
 

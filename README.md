@@ -21,14 +21,14 @@ Les onglets des étapes suivantes affichent clairement « à venir » : aucune d
 ### 1. Créer la base Supabase
 1. Créez un compte et un projet sur https://supabase.com (offre gratuite, région Europe).
 2. **SQL Editor › New query** : collez tout le contenu de `supabase/migrations/001_init.sql`, puis **Run**.
-3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/athletic-app/` (et ajoutez-la aussi dans *Redirect URLs*).
+3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/project-dbz/` (et ajoutez-la aussi dans *Redirect URLs*).
 4. **Project Settings › API** : copiez *Project URL* et la clé *anon public*.
 
 ### 2. Configurer l'appli
 Ouvrez `js/config.js` et remplacez les deux valeurs. La clé *anon* peut être publique : ce sont les règles RLS de la base qui protègent les données. **Ne mettez jamais la clé `service_role` dans ce fichier.**
 
 ### 3. Publier sur GitHub Pages
-1. Créez un dépôt (ex. `athletic-app`) et envoyez-y tous les fichiers.
+1. Le code est dans le dépôt `Lyne0310/project-dbz`.
 2. **Settings › Pages** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
 3. Sur iPhone : ouvrez le site dans Safari › Partager › **Sur l'écran d'accueil**.
 

@@ -1,0 +1,64 @@
+# ATHLETIC — application fitness & powerbuilding
+
+Application web responsive (iPhone, tablette, ordinateur), installable sur l'écran d'accueil.
+- **Interface** : HTML/CSS/JavaScript (modules ES), sans étape de compilation → hébergeable tel quel sur **GitHub Pages**.
+- **Comptes, base de données, sécurité** : **Supabase** (PostgreSQL + Row Level Security).
+- **Récompenses (XP, badges)** : calculées **côté serveur** par des fonctions SQL ; le navigateur ne peut pas s'en attribuer.
+
+## État d'avancement
+
+| Étape | Contenu | État |
+|---|---|---|
+| 1 | Interface premium, 5 onglets (barre en bas sur mobile, latérale sur ordinateur), 10 thèmes + modes clair/sombre/auto | ✅ |
+| 2 | Accueil : tableau de bord, pense-bête « Mes objectifs du jour » (récurrents, certains jours, ponctuels, heure, modifier, supprimer, réorganiser, historique par jour), statistiques, XP/bonus/badges, suivi de l'eau | ✅ |
+| — | Paramètres : profil complet (sauvegarde auto), confidentialité (privé par défaut, partage élément par élément), export, déconnexion, suppression du compte | ✅ |
+| 3 → 15 | Entraînement, IA de séances, rangs RPG, records, nutrition, IA repas, courses, progression physique, notifications… | À venir |
+
+Les onglets des étapes suivantes affichent clairement « à venir » : aucune donnée fictive.
+
+## Mise en route (≈ 15 min)
+
+### 1. Créer la base Supabase
+1. Créez un compte et un projet sur https://supabase.com (offre gratuite, région Europe).
+2. **SQL Editor › New query** : collez tout le contenu de `supabase/migrations/001_init.sql`, puis **Run**.
+3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/athletic-app/` (et ajoutez-la aussi dans *Redirect URLs*).
+4. **Project Settings › API** : copiez *Project URL* et la clé *anon public*.
+
+### 2. Configurer l'appli
+Ouvrez `js/config.js` et remplacez les deux valeurs. La clé *anon* peut être publique : ce sont les règles RLS de la base qui protègent les données. **Ne mettez jamais la clé `service_role` dans ce fichier.**
+
+### 3. Publier sur GitHub Pages
+1. Créez un dépôt (ex. `athletic-app`) et envoyez-y tous les fichiers.
+2. **Settings › Pages** : *Deploy from a branch*, branche `main`, dossier `/ (root)`.
+3. Sur iPhone : ouvrez le site dans Safari › Partager › **Sur l'écran d'accueil**.
+
+## Sécurité et confidentialité
+- Chaque table a RLS activé : un compte ne lit et n'écrit que ses propres lignes ; aucun accès anonyme.
+- Les validations d'objectifs, l'XP et les badges ne sont modifiables que via les fonctions `toggle_goal`, `delete_goal`, etc. : pas de double XP (cocher/décocher en boucle), pas d'XP pour un jour passé ou futur, plafond de 10 objectifs récompensés par jour, impossible d'antidater un objectif pour fabriquer une série.
+- Une récompense annulée (objectif décoché) est marquée « annulée » et reste dans l'historique.
+- Tout nouveau compte est privé. Les réglages de partage sont enregistrés ; la page de profil public sera ajoutée à l'étape 12 (aucune donnée n'est visible par d'autres comptes d'ici là).
+
+## Architecture
+```
+index.html, manifest.webmanifest, icons/
+css/app.css                 styles (couleurs 100 % issues des variables de thème)
+js/config.js                configuration Supabase
+js/main.js                  démarrage, authentification, navigation
+js/data/api.js              accès aux données (seul fichier qui parle à Supabase)
+js/core/                    état global, icônes, utilitaires d'interface
+js/logic/                   calculs purs : dates, objectifs/statistiques, niveaux XP
+js/theme/                   10 thèmes (palettes claire + sombre) et gestionnaire
+js/components/              pense-bête, suivi de l'eau
+js/views/                   un fichier par onglet + écran de connexion
+supabase/migrations/        schéma, RLS, fonctions serveur
+tests/                      tests SQL, unitaires et navigateur
+```
+Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
+
+## Tests
+```bash
+tests/sql/run.sh                 # 44 vérifications : RLS, XP serveur, anti-triche (Postgres local)
+node --test tests/unit/          # dates, objectifs, séries, niveaux, contrastes des 10 thèmes
+python3 tests/e2e/run_e2e.py     # 29 scénarios navigateur mobile + ordinateur
+```
+Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.

@@ -35,7 +35,7 @@ function mountShell() {
   root.innerHTML = `
     <div class="shell">
       <nav class="nav" aria-label="Navigation principale">
-        <div class="brand"><div class="brand-mark">A</div>ATHLETIC</div>
+        <div class="brand"><div class="brand-mark">P</div>project-dbz</div>
         ${ROUTES.map((r) => `
           <a class="nav-item" href="#/${r.id}" data-route="${r.id}">
             <span class="nav-ic">${icon(r.icon, 22)}</span><span>${r.label}</span>
@@ -92,7 +92,7 @@ function renderRoute() {
   }
   if (!state.loaded) { view.innerHTML = loadingView(); return; }
   cleanup = route.view.render(view) || null;
-  document.title = `${route.label} · ATHLETIC`;
+  document.title = `${route.label} · project-dbz`;
 }
 
 function loadingView() {

@@ -1,7 +1,7 @@
 import * as api from '../data/api.js';
 import { esc, errorMessage } from '../core/dom.js';
 
-const brand = `<div class="brand"><div class="brand-mark">A</div>ATHLETIC</div>`;
+const brand = `<div class="brand"><div class="brand-mark">P</div>project-dbz</div>`;
 
 export function renderSetup(root) {
   root.innerHTML = `

@@ -1,5 +1,5 @@
 -- =====================================================================
--- ATHLETIC — Migration 001 : comptes, profils, objectifs du jour,
+-- project-dbz — Migration 001 : comptes, profils, objectifs du jour,
 -- XP / badges (attribués côté serveur), suivi de l'eau, confidentialité.
 --
 -- À exécuter une seule fois dans Supabase > SQL Editor.

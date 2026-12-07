@@ -1,6 +1,6 @@
 {
-  "name": "ATHLETIC — Powerbuilding",
-  "short_name": "ATHLETIC",
+  "name": "project-dbz",
+  "short_name": "project-dbz",
   "start_url": "./#/accueil",
   "scope": "./",
   "display": "standalone",

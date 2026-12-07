@@ -1,4 +1,4 @@
-# ATHLETIC — application fitness & powerbuilding
+# project-dbz — application fitness & powerbuilding
 
 Application web responsive (iPhone, tablette, ordinateur), installable sur l'écran d'accueil.
 - **Interface** : HTML/CSS/JavaScript (modules ES), sans étape de compilation → hébergeable tel quel sur **GitHub Pages**.

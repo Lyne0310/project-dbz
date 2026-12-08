@@ -5,7 +5,7 @@ import { icon } from '../core/icons.js';
 import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js';
 import { THEMES, getTheme } from '../theme/themes.js';
 import { applyTheme, currentTheme } from '../theme/theme-manager.js';
-import { ageFromBirthDate } from '../logic/dates.js';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
@@ -86,12 +86,32 @@ function renderProfile(host) {
         <label class="field"><span>Objectif d’eau (L / jour)</span>
           <input name="water_goal_l" type="number" inputmode="decimal" min="0.5" max="10" step="0.1" value="${(p.water_goal_ml / 1000).toString()}"></label>
       </div>
+      <div class="field" style="margin-top:14px"><span>Jours d’entraînement <span class="field-hint">l’objectif « séance » ne s’applique que ces jours-là</span></span>
+        <div class="chips" data-days>${WEEKDAYS.map((w) => `<button type="button" class="chip-toggle" data-wd="${w.n}" aria-pressed="${(p.training_weekdays || []).includes(w.n)}" aria-label="${w.label}">${w.short}</button>`).join('')}</div>
+      </div>
       <p class="muted small" style="margin:14px 0 0">Les estimations de masse grasse et de masse musculaire sont indicatives et restent modifiables. L’analyse photo par IA arrivera avec une prochaine étape.</p>
     </form>`;
 
   const form = host.querySelector('[data-form]');
   const saveEl = host.querySelector('[data-save]');
   const setSave = (cls, text) => { saveEl.className = `save-state ${cls}`; saveEl.innerHTML = text; };
+
+  form.querySelectorAll('[data-wd]').forEach((b) => b.addEventListener('click', async () => {
+    const n = Number(b.dataset.wd);
+    const cur = new Set(state.profile.training_weekdays || []);
+    if (cur.has(n)) cur.delete(n); else cur.add(n);
+    const days = [...cur].sort((a, c) => a - c);
+    b.setAttribute('aria-pressed', String(cur.has(n)));
+    setSave('', '<span class="spinner"></span> Enregistrement…');
+    try {
+      state.profile = await api.updateProfile({ training_weekdays: days });
+      setSave('ok', `${icon('check', 14)} Enregistré`);
+      emit('profile');
+    } catch (err) {
+      b.setAttribute('aria-pressed', String(!cur.has(n)));
+      setSave('err', `${icon('x', 14)} ${esc(errorMessage(err))}`);
+    }
+  }));
 
   form.addEventListener('change', async (e) => {
     const input = e.target;
@@ -111,7 +131,11 @@ function renderProfile(host) {
       state.profile = await api.updateProfile(patch);
       setSave('ok', `${icon('check', 14)} Enregistré`);
       emit('profile');
-      if (name === 'birth_date') renderProfile(host);
+      if (name === 'birth_date') {
+        const age = ageFromBirthDate(state.profile.birth_date, today());
+        const label = input.closest('.field').querySelector('span');
+        label.innerHTML = `Date de naissance ${age !== null ? `<span class="field-hint">${age} ans</span>` : ''}`;
+      }
     } catch (err) {
       input.classList.add('invalid');
       setSave('err', `${icon('x', 14)} ${esc(errorMessage(err))}`);

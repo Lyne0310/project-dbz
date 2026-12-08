@@ -1,27 +1,28 @@
 // Doublure EN MÉMOIRE de js/data/api.js, utilisée UNIQUEMENT par les tests
 // navigateur (Playwright la sert à la place du vrai module). Elle reproduit
-// les règles du serveur (XP, bonus, annulations) pour tester l'interface.
-import { isActiveOn, goalsForDay, indexCompletions, dayStatus } from '../logic/goals.js';
-import { todayIn } from '../logic/dates.js';
+// les règles du serveur (objectifs fixes, XP, fin de séance) pour tester l'interface.
+import { todayIn, isoDow } from '../logic/dates.js';
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
-const db = window.__FAKE_DB__ || (window.__FAKE_DB__ = {
+const now = () => new Date().toISOString();
+const fresh = () => ({
   session: null,
   profile: {
     id: 'u1', pseudo: null, timezone: 'Europe/Paris', theme: 'midnight-black', color_mode: 'dark', water_goal_ml: 2500,
+    training_weekdays: [1, 2, 3, 4, 5, 6, 7], nutrition_goal: 'maintien',
     is_public: false, share_level: false, share_ranks: false, share_records: false, share_stats: false, share_progress: false,
     share_photos: false, share_measurements: false, share_nutrition: false, share_age: false, share_height: false, share_weight: false,
   },
-  goals: [], completions: [], xp: [], badges: [], water: [],
+  checks: [], xp: [], badges: [], water: [], templates: [], tplEx: [], sessions: [], sets: [], body: [],
   defs: [
     { code: 'first_goal', name: 'Premier pas', description: 'Valider un premier objectif du jour.', category: 'objectifs', xp: 10 },
     { code: 'perfect_day', name: 'Journée parfaite', description: 'Terminer tous les objectifs d’une journée.', category: 'objectifs', xp: 20 },
-    { code: 'streak_3', name: 'Lancé·e', description: '3 journées parfaites consécutives.', category: 'regularite', xp: 30 },
   ],
 });
-const persist = () => { try { sessionStorage.setItem('fakedb', JSON.stringify(db)); } catch {} };
+const db = window.__FAKE_DB__ || (window.__FAKE_DB__ = fresh());
 try { const s = JSON.parse(sessionStorage.getItem('fakedb') || 'null'); if (s) Object.assign(db, s); } catch {}
-const delay = (v) => new Promise((r) => setTimeout(() => { persist(); r(structuredClone(v)); }, 40));
+const persist = () => { try { sessionStorage.setItem('fakedb', JSON.stringify(db)); } catch {} };
+const delay = (v) => new Promise((r) => setTimeout(() => { persist(); r(v === undefined ? undefined : structuredClone(v)); }, 30));
 const today = () => todayIn(db.profile.timezone);
 let authCb = () => {};
 
@@ -45,79 +46,107 @@ export async function updateProfile(patch) {
   Object.assign(db.profile, patch); return delay(db.profile);
 }
 
-export async function fetchGoals() { return delay(db.goals); }
-export async function fetchCompletions() { return delay(db.completions); }
-export async function createGoal(g) {
-  const row = { id: uid(), created_at: new Date().toISOString(), end_date: null, weekdays: null, goal_date: null, due_time: null, ...g };
-  db.goals.push(row); return delay(row);
-}
-export async function updateGoal(id, patch) { const g = db.goals.find((x) => x.id === id); Object.assign(g, patch); return delay(g); }
-export async function reorderGoals(ids) { ids.forEach((id, i) => { const g = db.goals.find((x) => x.id === id); if (g) g.position = i + 1; }); return delay(null); }
-
+/* ----- XP / objectifs fixes (miroir des fonctions SQL) ----- */
+const XP = { water: 10, sleep: 20, session: 30 };
 function grant(source, key, amount, day, label) {
   const e = db.xp.find((x) => x.source === source && x.source_key === key);
   if (e) { if (e.revoked_at) { e.revoked_at = null; return true; } return false; }
-  db.xp.unshift({ id: uid(), source, source_key: key, amount, day, label, created_at: new Date().toISOString(), revoked_at: null });
+  db.xp.unshift({ id: uid(), source, source_key: key, amount, day, label, created_at: now(), revoked_at: null });
   return true;
 }
-function revoke(source, key) { const e = db.xp.find((x) => x.source === source && x.source_key === key && !x.revoked_at); if (e) e.revoked_at = new Date().toISOString(); }
-function badge(code, day) {
-  const b = db.badges.find((x) => x.code === code);
-  if (b && !b.revoked_at) return false;
-  if (b) b.revoked_at = null; else db.badges.push({ code, day, earned_at: new Date().toISOString(), revoked_at: null });
-  const d = db.defs.find((x) => x.code === code);
-  grant('badge', code, d.xp, day, `Badge « ${d.name} »`);
-  return true;
-}
+function revoke(source, key) { const e = db.xp.find((x) => x.source === source && x.source_key === key && !x.revoked_at); if (e) e.revoked_at = now(); }
 function refresh(day) {
-  const s = dayStatus(db.goals, indexCompletions(db.completions), day);
-  const got = [];
-  if (s.done > 0 && badge('first_goal', day)) got.push('first_goal');
-  if (s.total > 0 && s.done === s.total) {
-    grant('day_complete', day, 25, day, 'Bonus : tous les objectifs du jour terminés');
-    if (badge('perfect_day', day)) got.push('perfect_day');
-  } else {
-    revoke('day_complete', day);
-    const b = db.badges.find((x) => x.code === 'perfect_day' && x.day === day && !x.revoked_at);
-    if (b) { b.revoked_at = new Date().toISOString(); revoke('badge', 'perfect_day'); }
-  }
-  return { ...s, badges: got };
+  const codes = ['water', 'sleep'].concat(db.profile.training_weekdays.includes(isoDow(day)) ? ['session'] : []);
+  const done = codes.filter((c) => db.checks.some((k) => k.day === day && k.code === c)).length;
+  if (done > 0 && !db.badges.some((b) => b.code === 'first_goal')) { db.badges.push({ code: 'first_goal', day, earned_at: now(), revoked_at: null }); grant('badge', 'first_goal', 10, day, 'Badge « Premier pas »'); }
+  if (done === codes.length) grant('day_complete', day, 25, day, 'Bonus : tous les objectifs du jour terminés');
+  else revoke('day_complete', day);
 }
-export async function toggleGoal(id, day, done) {
-  const g = db.goals.find((x) => x.id === id);
-  if (day > today()) throw new Error('Impossible de valider un objectif dans le futur');
-  if (!isActiveOn(g, day)) throw new Error('Cet objectif n’est pas prévu ce jour-là');
-  let gained = 0;
-  const has = db.completions.some((c) => c.goal_id === id && c.day === day);
-  if (done && !has) {
-    db.completions.push({ goal_id: id, day, title_snapshot: g.title, completed_at: new Date().toISOString() });
-    if (day === today() && grant('goal', `${id}:${day}`, 10, day, `Objectif validé : ${g.title}`)) gained = 10;
-  } else if (!done) {
-    db.completions = db.completions.filter((c) => !(c.goal_id === id && c.day === day));
-    revoke('goal', `${id}:${day}`);
-  }
-  const res = day === today() ? refresh(day) : { ...dayStatus(db.goals, indexCompletions(db.completions), day), badges: [] };
-  return delay({ ...res, xp_gained: gained, xp_total: db.xp.filter((e) => !e.revoked_at).reduce((a, e) => a + e.amount, 0) });
-}
-export async function deleteGoal(id) {
+function setCheck(code, on) {
   const t = today();
-  db.completions.filter((c) => c.goal_id === id && c.day >= t).forEach((c) => revoke('goal', `${id}:${c.day}`));
-  const hasPast = db.completions.some((c) => c.goal_id === id && c.day < t);
-  if (hasPast) { db.completions = db.completions.filter((c) => !(c.goal_id === id && c.day >= t)); db.goals.find((g) => g.id === id).end_date = t; }
-  else { db.goals = db.goals.filter((g) => g.id !== id); db.completions = db.completions.filter((c) => c.goal_id !== id); }
+  let gained = false;
+  if (on) {
+    if (!db.checks.some((c) => c.day === t && c.code === code)) db.checks.push({ day: t, code, completed_at: now() });
+    gained = grant('daily', `${code}:${t}`, XP[code], t, `Objectif ${code}`);
+  } else {
+    db.checks = db.checks.filter((c) => !(c.day === t && c.code === code));
+    revoke('daily', `${code}:${t}`);
+  }
   refresh(t);
-  return delay({ archived: hasPast });
+  return gained;
 }
-export async function refreshToday() { return delay(refresh(today())); }
-
+function waterTrigger(day) {
+  if (day !== today()) return;
+  const total = db.water.filter((w) => w.day === day).reduce((a, w) => a + w.amount_ml, 0);
+  const has = db.checks.some((c) => c.day === day && c.code === 'water');
+  if (total >= db.profile.water_goal_ml && !has) setCheck('water', true);
+  if (total < db.profile.water_goal_ml && has) setCheck('water', false);
+}
+export async function fetchChecks() { return delay(db.checks); }
+export async function setSleep(done) { const g = setCheck('sleep', done); return delay({ xp_gained: g ? 20 : 0 }); }
 export async function fetchXpEvents() { return delay(db.xp); }
 export async function fetchBadges() { return delay({ defs: db.defs, owned: db.badges }); }
 
+/* ----- Eau ----- */
 export async function fetchWater(day) { return delay(db.water.filter((w) => w.day === day)); }
-export async function addWater(day, amount_ml) { const r = { id: uid(), day, amount_ml, created_at: new Date().toISOString() }; db.water.push(r); return delay(r); }
-export async function deleteWater(id) { db.water = db.water.filter((w) => w.id !== id); return delay(null); }
+export async function addWater(day, amount_ml) { const r = { id: uid(), day, amount_ml, created_at: now() }; db.water.push(r); waterTrigger(day); return delay(r); }
+export async function deleteWater(id) { const w = db.water.find((x) => x.id === id); db.water = db.water.filter((x) => x.id !== id); if (w) waterTrigger(w.day); return delay(); }
 
-export async function exportAllData() { return delay({ profile: db.profile, goals: db.goals }); }
-export async function deleteAccount() { db.goals = []; await signOut(); }
+/* ----- Modèles ----- */
+export async function fetchTemplates() {
+  return delay(db.templates.map((t) => ({ ...t, exercises: db.tplEx.filter((e) => e.template_id === t.id).sort((a, b) => a.position - b.position) })));
+}
+export async function saveTemplate({ id, name, notes = null, position = 0 }, exercises) {
+  let t = id && db.templates.find((x) => x.id === id);
+  if (t) Object.assign(t, { name, notes }); else { t = { id: uid(), name, notes, position, created_at: now() }; db.templates.push(t); }
+  db.tplEx = db.tplEx.filter((e) => e.template_id !== t.id).concat(exercises.map((e, i) => ({
+    id: uid(), template_id: t.id, exercise_id: e.exercise_id, exercise_name: e.exercise_name, position: i + 1, target_sets: e.target_sets || null, target_reps: e.target_reps || null })));
+  await delay(); return t.id;
+}
+export async function deleteTemplate(id) { db.templates = db.templates.filter((t) => t.id !== id); db.tplEx = db.tplEx.filter((e) => e.template_id !== id); return delay(); }
 
-export const __unused = goalsForDay;
+/* ----- Séances ----- */
+export async function fetchSessions() { return delay([...db.sessions].sort((a, b) => b.started_at.localeCompare(a.started_at))); }
+export async function fetchSets() { return delay(db.sets); }
+export async function startSession(name, template_id = null) {
+  const s = { id: uid(), name, template_id, started_at: now(), finished_at: null, notes: null }; db.sessions.push(s); return delay(s);
+}
+export async function updateSession(id, patch) { const s = db.sessions.find((x) => x.id === id); Object.assign(s, { name: patch.name ?? s.name }); return delay(s); }
+const SET_DEF = { weight_kg: null, reps: null, duration_s: null, distance_m: null, rpe: null, set_type: 'normale', done: false };
+export async function insertSet(row) {
+  if (row.rpe !== null && row.rpe !== undefined && (row.rpe < 1 || row.rpe > 10)) throw new Error('RPE invalide');
+  const r = { ...SET_DEF, ...row, id: uid(), created_at: now() }; db.sets.push(r); return delay(r);
+}
+export async function insertSets(rows) { const out = []; for (const r of rows) out.push(await insertSet(r)); return out; }
+export async function updateSet(id, patch) {
+  if (patch.rpe !== null && patch.rpe !== undefined && (patch.rpe < 1 || patch.rpe > 10)) throw new Error('RPE invalide');
+  const s = db.sets.find((x) => x.id === id); Object.assign(s, patch); return delay(s);
+}
+export async function deleteSet(id) { db.sets = db.sets.filter((x) => x.id !== id); return delay(); }
+export async function finishSession(id) {
+  const s = db.sessions.find((x) => x.id === id);
+  if (!db.sets.some((x) => x.session_id === id && x.done)) throw new Error('Validez au moins une série avant de terminer la séance');
+  if (!s.finished_at) s.finished_at = now();
+  const g = todayIn(db.profile.timezone, new Date(s.started_at)) === today() ? setCheck('session', true) : false;
+  return delay({ xp_gained: g ? 30 : 0 });
+}
+export async function deleteSession(id) {
+  db.sessions = db.sessions.filter((x) => x.id !== id); db.sets = db.sets.filter((x) => x.session_id !== id);
+  if (!db.sessions.some((s) => s.finished_at && todayIn(db.profile.timezone, new Date(s.started_at)) === today())) {
+    if (db.checks.some((c) => c.day === today() && c.code === 'session')) setCheck('session', false);
+  }
+  return delay();
+}
+
+/* ----- Mesures ----- */
+export async function fetchBodyMetrics() { return delay([...db.body].sort((a, b) => a.day.localeCompare(b.day))); }
+export async function saveBodyMetric(row) {
+  let r = db.body.find((x) => x.day === row.day);
+  if (r) Object.assign(r, row); else { r = { id: uid(), ...row }; db.body.push(r); }
+  return delay(r);
+}
+export async function deleteBodyMetric(id) { db.body = db.body.filter((x) => x.id !== id); return delay(); }
+
+/* ----- Compte ----- */
+export async function exportAllData() { return delay({ profile: db.profile, sessions: db.sessions }); }
+export async function deleteAccount() { Object.assign(db, fresh()); await signOut(); }

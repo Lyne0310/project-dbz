@@ -11,7 +11,7 @@ export function fmtNumber(n, digits = 0) {
   return Number(n).toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 export function fmtLiters(ml) {
-  return `${fmtNumber(ml / 1000, ml % 1000 === 0 ? 1 : 2)} L`;
+  return `${Number(ml / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} L`;
 }
 
 /* ---------- Toasts ---------- */

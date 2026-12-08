@@ -1,6 +1,6 @@
 // Suivi de l'eau (raccourcis 250 ml → 1 L + quantité personnalisée)
 import * as api from '../data/api.js';
-import { state, emit, today } from '../core/store.js';
+import { state, emit, today, reloadGamification } from '../core/store.js';
 import { icon } from '../core/icons.js';
 import { toast, openModal, errorMessage, fmtLiters, floatReward } from '../core/dom.js';
 
@@ -25,14 +25,25 @@ async function ensureToday() {
   }
 }
 
-export function renderWaterCard(host, { compact = false } = {}) {
+const hasWaterCheck = () => state.checks.some((c) => c.code === 'water' && c.day === today());
+
+async function syncGoal() {
+  const had = hasWaterCheck();
+  try { await reloadGamification(); } catch { return; }
+  if (!had && hasWaterCheck()) toast('Objectif eau atteint ! +10 XP', 'xp', 3500);
+}
+
+/** embedded = true : contenu seul (sans carte), pour l'intégrer dans une autre carte */
+export function renderWaterCard(host, { compact = false, embedded = false } = {}) {
+  host.dataset.compact = compact ? '1' : '';
+  host.dataset.embedded = embedded ? '1' : '';
   const goal = state.profile?.water_goal_ml || 2500;
   const total = waterTotal();
   const pct = total / goal;
   const remaining = Math.max(0, goal - total);
   host.innerHTML = `
-    <div class="card" data-water>
-      <div class="card-head">
+    <div class="${embedded ? 'water-embedded' : 'card'}" data-water>
+      <div class="card-head" ${embedded ? 'style="margin-bottom:10px"' : ''}>
         <h2 class="card-title">${icon('drop', 18)} Eau</h2>
         <span class="card-sub">Objectif ${fmtLiters(goal)}</span>
       </div>
@@ -78,22 +89,26 @@ async function add(ml, host, btn) {
     state.water = [...state.water, row];
     floatReward(btn, `+${ml} ml`);
     emit('water');
+    syncGoal();
   } catch (e) {
     toast(errorMessage(e), 'error');
   }
-  if (host.isConnected) renderWaterCard(host, { compact: host.dataset.compact === '1' });
+  if (host.isConnected) renderWaterCard(host, opts(host));
 }
 
 async function remove(id, host) {
   const prev = state.water;
   state.water = state.water.filter((w) => w.id !== id);
-  renderWaterCard(host, { compact: host.dataset.compact === '1' });
+  renderWaterCard(host, opts(host));
   try {
     await api.deleteWater(id);
     emit('water');
+    syncGoal();
   } catch (e) {
     state.water = prev;
     toast(errorMessage(e), 'error');
-    if (host.isConnected) renderWaterCard(host, { compact: host.dataset.compact === '1' });
+    if (host.isConnected) renderWaterCard(host, opts(host));
   }
 }
+
+const opts = (host) => ({ compact: host.dataset.compact === '1', embedded: host.dataset.embedded === '1' });

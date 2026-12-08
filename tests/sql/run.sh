@@ -1,9 +1,13 @@
 #!/bin/sh
 # Lance les tests SQL sur un Postgres local jetable (port 5433)
 set -e
+D="$(cd "$(dirname "$0")" && pwd)"
+M="$D/../../supabase/migrations"
 P="psql -h /tmp -p 5433 -U postgres -v ON_ERROR_STOP=1 -q"
-$P -c "drop database if exists athletic_test" -c "create database athletic_test"
-$P -d athletic_test -f "$(dirname "$0")/supabase_stub.sql"
-$P -d athletic_test -f "$(dirname "$0")/../../supabase/migrations/001_init.sql"
-$P -d athletic_test -f "$(dirname "$0")/../../supabase/migrations/002_grants.sql"
-$P -d athletic_test -f "$(dirname "$0")/test_migration.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|ERREUR|TOUS" 
+fresh() { $P -c "drop database if exists t_$1" -c "create database t_$1"; $P -d t_$1 -f "$D/supabase_stub.sql"; }
+# 1) migrations 001 + 002
+fresh a; $P -d t_a -f "$M/001_init.sql"; $P -d t_a -f "$M/002_grants.sql"
+$P -d t_a -f "$D/test_migration.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|TOUS"
+# 2) migrations 001 + 002 + 003
+fresh b; for f in 001_init 002_grants 003_entrainement; do $P -d t_b -f "$M/$f.sql"; done
+$P -d t_b -f "$D/test_003.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|PASSÉS"

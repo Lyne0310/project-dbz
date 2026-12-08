@@ -110,17 +110,100 @@ export async function deleteWater(id) {
 /* ---------------- Compte ---------------- */
 export async function exportAllData() {
   const c = client();
-  const [profile, goals, completions, xp, badges, water] = await Promise.all([
+  const tables = ['daily_checks', 'workout_templates', 'template_exercises', 'workout_sessions', 'session_sets', 'body_metrics',
+    'xp_events', 'user_badges', 'water_logs', 'daily_goals', 'goal_completions'];
+  const [profile, ...rows] = await Promise.all([
     c.from('profiles').select('*').single().then(unwrap),
-    c.from('daily_goals').select('*').then(unwrap),
-    c.from('goal_completions').select('*').then(unwrap),
-    c.from('xp_events').select('*').then(unwrap),
-    c.from('user_badges').select('*').then(unwrap),
-    c.from('water_logs').select('*').then(unwrap),
+    ...tables.map((t) => c.from(t).select('*').then(unwrap)),
   ]);
-  return { exported_at: new Date().toISOString(), profile, goals, completions, xp_events: xp, badges, water_logs: water };
+  const out = { exported_at: new Date().toISOString(), profile };
+  tables.forEach((t, i) => { out[t] = rows[i]; });
+  return out;
 }
 export async function deleteAccount() {
   unwrap(await client().rpc('delete_my_account'));
   await client().auth.signOut().catch(() => {});
+}
+
+/* ---------------- Objectifs fixes du jour ---------------- */
+export async function fetchChecks(fromDay) {
+  return unwrap(await client().from('daily_checks').select('day,code,completed_at').gte('day', fromDay));
+}
+export async function setSleep(done) {
+  return unwrap(await client().rpc('set_sleep', { p_done: done }));
+}
+
+/* ---------------- Modèles de séances ---------------- */
+const TPL_COLS = 'id,name,notes,position,created_at,template_exercises(id,exercise_id,exercise_name,position,target_sets,target_reps,notes)';
+export async function fetchTemplates() {
+  const rows = unwrap(await client().from('workout_templates').select(TPL_COLS).order('position').order('created_at'));
+  return rows.map((t) => ({ ...t, exercises: (t.template_exercises || []).sort((a, b) => a.position - b.position) }));
+}
+/** Crée ou met à jour un modèle et remplace sa liste d'exercices */
+export async function saveTemplate({ id, name, notes = null, position = 0 }, exercises) {
+  const c = client();
+  const tpl = id
+    ? unwrap(await c.from('workout_templates').update({ name, notes, updated_at: new Date().toISOString() }).eq('id', id).select('id').single())
+    : unwrap(await c.from('workout_templates').insert({ name, notes, position }).select('id').single());
+  const { error: delErr } = await c.from('template_exercises').delete().eq('template_id', tpl.id);
+  if (delErr) throw delErr;
+  if (exercises.length) {
+    unwrap(await c.from('template_exercises').insert(exercises.map((e, i) => ({
+      template_id: tpl.id, exercise_id: e.exercise_id, exercise_name: e.exercise_name, position: i + 1,
+      target_sets: e.target_sets || null, target_reps: e.target_reps || null, notes: e.notes || null,
+    }))));
+  }
+  return tpl.id;
+}
+export async function deleteTemplate(id) {
+  const { error } = await client().from('workout_templates').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ---------------- Séances réalisées ---------------- */
+const SESS_COLS = 'id,template_id,name,started_at,finished_at,notes';
+const SET_COLS = 'id,session_id,exercise_id,exercise_name,exercise_order,set_order,weight_kg,reps,duration_s,distance_m,rpe,set_type,done,created_at';
+export async function fetchSessions() {
+  return unwrap(await client().from('workout_sessions').select(SESS_COLS).order('started_at', { ascending: false }).limit(2000));
+}
+export async function fetchSets() {
+  return unwrap(await client().from('session_sets').select(SET_COLS).order('created_at').limit(50000));
+}
+export async function startSession(name, template_id = null) {
+  return unwrap(await client().from('workout_sessions').insert({ name, template_id }).select(SESS_COLS).single());
+}
+export async function updateSession(id, patch) {
+  return unwrap(await client().from('workout_sessions').update(patch).eq('id', id).select(SESS_COLS).single());
+}
+export async function insertSet(row) {
+  return unwrap(await client().from('session_sets').insert(row).select(SET_COLS).single());
+}
+export async function updateSet(id, patch) {
+  return unwrap(await client().from('session_sets').update(patch).eq('id', id).select(SET_COLS).single());
+}
+export async function deleteSet(id) {
+  const { error } = await client().from('session_sets').delete().eq('id', id);
+  if (error) throw error;
+}
+export async function finishSession(id) {
+  return unwrap(await client().rpc('finish_session', { p_session_id: id }));
+}
+export async function deleteSession(id) {
+  return unwrap(await client().rpc('delete_session', { p_session_id: id }));
+}
+
+/* ---------------- Mesures corporelles ---------------- */
+export async function fetchBodyMetrics() {
+  return unwrap(await client().from('body_metrics').select('id,day,weight_kg,body_fat_pct,muscle_mass_kg').order('day'));
+}
+export async function saveBodyMetric(row) {
+  return unwrap(await client().from('body_metrics').upsert(row, { onConflict: 'user_id,day' }).select('id,day,weight_kg,body_fat_pct,muscle_mass_kg').single());
+}
+export async function deleteBodyMetric(id) {
+  const { error } = await client().from('body_metrics').delete().eq('id', id);
+  if (error) throw error;
+}
+export async function insertSets(rows) {
+  if (!rows.length) return [];
+  return unwrap(await client().from('session_sets').insert(rows).select(SET_COLS));
 }

@@ -1,18 +1,21 @@
 // État global de l'application + notifications de changement.
 import * as api from '../data/api.js';
-import { todayIn } from '../logic/dates.js';
+import { todayIn, addDays } from '../logic/dates.js';
 
 const listeners = new Set();
 
 export const state = {
   session: null,
   profile: null,
-  goals: [],
-  completions: [],
+  checks: [],
   xpEvents: [],
   badges: { defs: [], owned: [] },
   water: [],
   waterDay: null,
+  templates: [],
+  sessions: [],
+  sets: [],
+  bodyMetrics: [],
   loaded: false,
   loadError: null,
 };
@@ -25,8 +28,9 @@ export function emit(what = 'all') {
   for (const fn of listeners) fn(what);
 }
 
+export const tz = () => state.profile?.timezone || 'Europe/Paris';
 export function today() {
-  return todayIn(state.profile?.timezone || 'Europe/Paris');
+  return todayIn(tz());
 }
 
 export function xpTotal() {
@@ -37,16 +41,17 @@ export async function loadAll() {
   state.loadError = null;
   try {
     let profile = await api.fetchProfile();
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && profile.timezone !== tz) {
-      try { profile = await api.updateProfile({ timezone: tz }); } catch { /* fuseau non reconnu : on garde l'ancien */ }
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone && profile.timezone !== zone) {
+      try { profile = await api.updateProfile({ timezone: zone }); } catch { /* fuseau non reconnu */ }
     }
     state.profile = profile;
     const day = today();
-    const [goals, completions, xpEvents, badges, water] = await Promise.all([
-      api.fetchGoals(), api.fetchCompletions(), api.fetchXpEvents(), api.fetchBadges(), api.fetchWater(day),
+    const [checks, xpEvents, badges, water, templates, sessions, sets, bodyMetrics] = await Promise.all([
+      api.fetchChecks(addDays(day, -60)), api.fetchXpEvents(), api.fetchBadges(), api.fetchWater(day),
+      api.fetchTemplates(), api.fetchSessions(), api.fetchSets(), api.fetchBodyMetrics(),
     ]);
-    Object.assign(state, { goals, completions, xpEvents, badges, water, waterDay: day, loaded: true });
+    Object.assign(state, { checks, xpEvents, badges, water, waterDay: day, templates, sessions, sets, bodyMetrics, loaded: true });
   } catch (e) {
     state.loadError = e;
   }
@@ -54,20 +59,20 @@ export async function loadAll() {
 }
 
 export async function reloadGamification() {
-  const [xpEvents, badges] = await Promise.all([api.fetchXpEvents(), api.fetchBadges()]);
-  Object.assign(state, { xpEvents, badges });
+  const [xpEvents, badges, checks] = await Promise.all([api.fetchXpEvents(), api.fetchBadges(), api.fetchChecks(addDays(today(), -60))]);
+  Object.assign(state, { xpEvents, badges, checks });
   emit('xp');
 }
 
-export async function reloadGoals() {
-  const [goals, completions] = await Promise.all([api.fetchGoals(), api.fetchCompletions()]);
-  Object.assign(state, { goals, completions });
-  emit('goals');
+export async function reloadTraining() {
+  const [templates, sessions, sets] = await Promise.all([api.fetchTemplates(), api.fetchSessions(), api.fetchSets()]);
+  Object.assign(state, { templates, sessions, sets });
+  emit('training');
 }
 
 export function reset() {
   Object.assign(state, {
-    session: null, profile: null, goals: [], completions: [], xpEvents: [],
-    badges: { defs: [], owned: [] }, water: [], waterDay: null, loaded: false, loadError: null,
+    session: null, profile: null, checks: [], xpEvents: [], badges: { defs: [], owned: [] }, water: [], waterDay: null,
+    templates: [], sessions: [], sets: [], bodyMetrics: [], loaded: false, loadError: null,
   });
 }

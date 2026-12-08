@@ -20,7 +20,7 @@ Les onglets des étapes suivantes affichent clairement « à venir » : aucune d
 
 ### 1. Créer la base Supabase
 1. Créez un compte et un projet sur https://supabase.com (offre gratuite, région Europe).
-2. **SQL Editor › New query** : collez tout le contenu de `supabase/migrations/001_init.sql`, puis **Run**.
+2. **SQL Editor › New query** : exécutez dans l'ordre `001_init.sql`, `002_grants.sql`, `003_entrainement.sql` (dossier `supabase/migrations/`).
 3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/project-dbz/` (et ajoutez-la aussi dans *Redirect URLs*).
 4. **Project Settings › API** : copiez *Project URL* et la clé *anon public*.
 
@@ -57,8 +57,15 @@ Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
 
 ## Tests
 ```bash
-tests/sql/run.sh                 # 44 vérifications : RLS, XP serveur, anti-triche (Postgres local)
-node --test tests/unit/          # dates, objectifs, séries, niveaux, contrastes des 10 thèmes
-python3 tests/e2e/run_e2e.py     # 29 scénarios navigateur mobile + ordinateur
+tests/sql/run.sh                 # 70 vérifications : RLS, XP serveur, séances, anti-triche (Postgres local)
+node --test tests/unit/*.mjs     # dates, niveaux, thèmes, nutrition, entraînement, bibliothèque
+python3 tests/e2e/run_e2e.py     # 24 scénarios navigateur mobile + ordinateur
 ```
 Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.
+
+## Version 2 (déc. 2026)
+- **Accueil** : niveau + XP, entraînements de la semaine, quota calorique + eau, 3 objectifs fixes (boire 2,5 L : 10 XP auto ; dormir 7 h : 20 XP ; séance : 30 XP auto, seulement les jours d'entraînement choisis dans le profil).
+- **Entraînement** : bibliothèque de 818 exercices (228 en français : musculation, calisthénie, boxe, lutte, Hyrox ; + la base complète en anglais), filtres sport / muscle, séances modèles, séance en direct (poids, répétitions, RPE facultatif, séries normales / dégressives / ratées), dernière séance affichée, sauvegarde automatique.
+- **Nutrition** : besoins journaliers (Mifflin-St Jeor × activité) pour sèche, maintien ou prise de masse.
+- **Progression** : niveau, graphiques poids / masse grasse / masse musculaire, progression par exercice (charge, 1RM estimé), historique des séances.
+- Images d'exercices : [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domaine public), via jsDelivr.

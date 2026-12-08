@@ -1,70 +1,52 @@
-// ACCUEIL — tableau de bord quotidien + pense-bête
-import { state, subscribe, today, xpTotal } from '../core/store.js';
+// ACCUEIL — niveau, entraînements de la semaine, calories + eau, 3 objectifs du jour
+import * as api from '../data/api.js';
+import { state, subscribe, today, tz, xpTotal, reloadGamification } from '../core/store.js';
 import { icon } from '../core/icons.js';
-import { esc, fmtLiters } from '../core/dom.js';
-import { formatLong, formatDayMonth } from '../logic/dates.js';
-import { computeStats, percent } from '../logic/goals.js';
+import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js';
+import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js';
 import { levelProgress } from '../logic/xp.js';
-import { renderGoalsPanel, resetGoalsDay } from '../components/goals-panel.js';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js';
+import { weekSessions, weekDays, sessionDay } from '../logic/training.js';
 import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js';
 
-function greeting() {
-  const h = Number(new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', hour12: false, timeZone: state.profile?.timezone || 'Europe/Paris' }).format(new Date()));
-  if (h < 5) return 'Bonne nuit';
-  if (h < 18) return 'Bonjour';
-  return 'Bonsoir';
-}
-
 export function render(view) {
-  resetGoalsDay();
   const t = today();
   view.innerHTML = `
     <header class="page-head">
-      <div>
-        <div class="eyebrow">${esc(formatLong(t))}</div>
-        <h1 class="page-title">Accueil</h1>
-      </div>
+      <div><div class="eyebrow">${esc(formatLong(t))}</div><h1 class="page-title">Accueil</h1></div>
     </header>
-    <div class="home-layout">
-      <section class="span-2" data-hero></section>
-      <section class="span-2" data-summary></section>
+    <div class="home-grid">
+      <section data-hero></section>
+      <section data-week></section>
+      <section data-fuel></section>
       <section data-goals></section>
-      <div class="stack">
-        <section data-stats></section>
-        <section data-water></section>
-      </div>
     </div>`;
-
-  const hero = view.querySelector('[data-hero]');
-  const summary = view.querySelector('[data-summary]');
-  const goals = view.querySelector('[data-goals]');
-  const stats = view.querySelector('[data-stats]');
-  const water = view.querySelector('[data-water]');
-  water.dataset.compact = '1';
-
-  const paint = () => {
-    renderHero(hero);
-    renderSummary(summary);
-    renderStats(stats);
+  const parts = {
+    hero: view.querySelector('[data-hero]'), week: view.querySelector('[data-week]'),
+    fuel: view.querySelector('[data-fuel]'), goals: view.querySelector('[data-goals]'),
   };
-  paint();
-  renderGoalsPanel(goals);
-  renderWaterCard(water, { compact: true });
-
-  return subscribe((what) => {
-    if (what === 'goals' || what === 'xp' || what === 'water' || what === 'profile') paint();
+  renderHero(parts.hero);
+  renderWeek(parts.week);
+  renderFuel(parts.fuel);
+  renderGoals(parts.goals);
+  reloadGamification().catch(() => {});
+  return subscribe((w) => {
+    if (w === 'xp' || w === 'profile') { renderHero(parts.hero); renderGoals(parts.goals); }
+    if (w === 'water') renderGoals(parts.goals);
+    if (w === 'training') { renderWeek(parts.week); renderGoals(parts.goals); }
+    if (w === 'profile') { renderFuel(parts.fuel); renderWeek(parts.week); }
   });
 }
 
 function renderHero(host) {
   const lp = levelProgress(xpTotal());
-  const name = state.profile?.pseudo || 'athlète';
+  const name = state.profile?.pseudo || state.session?.user?.email?.split('@')[0] || 'Athlète';
   host.innerHTML = `
     <div class="card hero">
       <div class="hero-row">
         <div style="display:grid;gap:8px;min-width:0">
           <span class="level-chip">${icon('bolt', 14)} Niveau ${lp.level} · ${esc(lp.title)}</span>
-          <h2>${greeting()}, ${esc(name)}</h2>
+          <h2 style="overflow-wrap:anywhere">${esc(name)}</h2>
           <div class="muted small">${lp.xp.toLocaleString('fr-FR')} XP · encore ${lp.toNext.toLocaleString('fr-FR')} XP avant le niveau ${lp.level + 1}</div>
         </div>
         ${ringSVG(lp.pct / 100, String(lp.level), 76)}
@@ -73,67 +55,98 @@ function renderHero(host) {
     </div>`;
 }
 
-function renderSummary(host) {
-  const s = computeStats(state.goals, state.completions, today());
-  const goal = state.profile?.water_goal_ml || 2500;
-  const w = waterTotal();
-  host.innerHTML = `
-    <div class="grid-stats">
-      <a class="card stat-card" href="#goals" style="text-decoration:none;color:inherit" data-jump-goals>
-        <div class="stat-label">${icon('target', 15)} Objectifs</div>
-        <div class="stat-value">${s.today.done}<small>/ ${s.today.total}</small></div>
-        <div class="bar thin"><i style="width:${percent(s.today.done, s.today.total)}%"></i></div>
-        <div class="stat-note">${s.today.total ? `${percent(s.today.done, s.today.total)} % terminés` : 'Aucun objectif aujourd’hui'}</div>
-      </a>
-      <div class="card stat-card">
-        <div class="stat-label">${icon('drop', 15)} Eau</div>
-        <div class="stat-value">${fmtLiters(w).replace(' L', '')}<small>/ ${fmtLiters(goal)}</small></div>
-        <div class="bar thin"><i style="width:${Math.min(100, percent(w, goal))}%"></i></div>
-        <div class="stat-note">${percent(w, goal)} % de l’objectif</div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-label">${icon('flame', 15)} Calories</div>
-        <div class="inline-empty">${icon('info', 15)}<span>Le journal alimentaire arrive avec le module Nutrition.</span></div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-label">${icon('protein', 15)} Protéines</div>
-        <div class="inline-empty">${icon('info', 15)}<span>Suivi des protéines disponible avec le module Nutrition.</span></div>
-      </div>
-      <div class="card stat-card" style="grid-column:1/-1;min-height:auto">
-        <div class="stat-label">${icon('dumbbell', 15)} Entraînement prévu</div>
-        <div class="inline-empty">${icon('calendar', 15)}<span>Aucune séance programmée. La création et la planification des séances arrivent avec le module Entraînement.</span></div>
-      </div>
-    </div>`;
-  host.querySelector('[data-jump-goals]').addEventListener('click', (e) => {
-    e.preventDefault();
-    document.getElementById('goals')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-}
-
-function renderStats(host) {
+function renderWeek(host) {
   const t = today();
-  const s = computeStats(state.goals, state.completions, t);
-  const hasData = state.goals.length > 0;
-  const fmtRate = (r) => (r === null ? '—' : `${Math.round(r * 100)} %`);
+  const done = weekSessions(state.sessions, t, tz());
+  const planned = (state.profile?.training_weekdays || [1, 2, 3, 4, 5]).length;
+  const doneDays = new Set(done.map((s) => sessionDay(s, tz())));
+  const training = new Set(state.profile?.training_weekdays || [1, 2, 3, 4, 5]);
   host.innerHTML = `
     <div class="card">
-      <div class="card-head"><h2 class="card-title">${icon('chart', 18)} Régularité</h2><span class="card-sub">30 derniers jours</span></div>
-      <div class="mini-stats">
-        <div class="mini-stat"><div class="ms-v">${s.today.done}</div><div class="ms-l">terminés aujourd’hui</div></div>
-        <div class="mini-stat"><div class="ms-v">${fmtRate(s.rate7)}</div><div class="ms-l">réussite sur 7 jours</div></div>
-        <div class="mini-stat"><div class="ms-v">${s.perfectDays}</div><div class="ms-l">journées 100 % réussies</div></div>
-        <div class="mini-stat"><div class="ms-v">${s.streak}${s.streak ? ` <span style="font-size:18px">${icon('flame', 18)}</span>` : ''}</div><div class="ms-l">jours parfaits d’affilée</div></div>
+      <div class="card-head"><h2 class="card-title">${icon('dumbbell', 18)} Entraînements de la semaine</h2></div>
+      <div class="stat-value" data-week-count>${done.length}<small>/ ${planned} prévus</small></div>
+      <div class="week-dots">
+        ${weekDays(t).map((d, i) => `
+          <div class="wd ${doneDays.has(d) ? 'done' : ''} ${d === t ? 'today' : ''} ${training.has(i + 1) ? '' : 'rest'}" title="${WEEKDAYS[i].label}">
+            <i>${doneDays.has(d) ? icon('check', 14) : ''}</i><span>${WEEKDAYS[i].short}</span>
+          </div>`).join('')}
       </div>
-      ${hasData ? `
-        <div class="chart-bars" role="img" aria-label="Taux de réussite quotidien sur 30 jours">
-          ${s.series.map((d) => {
-            const cls = d.rate === null ? 'none' : d.rate === 1 ? '' : 'partial';
-            const h = d.rate === null ? 4 : Math.max(6, Math.round(d.rate * 100));
-            return `<div class="cb ${cls} ${d.day === t ? 'today' : ''}" title="${esc(formatDayMonth(d.day))} : ${d.total ? `${d.done}/${d.total}` : 'aucun objectif'}"><i style="height:${h}%"></i></div>`;
-          }).join('')}
-        </div>
-        <div class="chart-axis"><span>${esc(formatDayMonth(s.series[0].day))}</span><span>Aujourd’hui</span></div>
-        <div class="weeks">${s.weeks.map((w, i) => `<div class="week"><b>${fmtRate(w)}</b>${i === 3 ? 'cette sem.' : `S-${3 - i}`}</div>`).join('')}</div>
-      ` : `<div class="inline-empty">${icon('info', 15)}<span>Vos statistiques apparaîtront dès vos premiers objectifs validés.</span></div>`}
+      <div class="stat-note" style="margin-top:10px">${done.length ? `${done.length} séance${done.length > 1 ? 's' : ''} terminée${done.length > 1 ? 's' : ''} depuis lundi` : 'Aucune séance terminée cette semaine'}</div>
     </div>`;
+}
+
+function renderFuel(host) {
+  const needs = computeNeeds(state.profile, today());
+  host.innerHTML = `
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">${icon('flame', 18)} Calories</h2>
+        ${needs.missing ? '' : `<span class="card-sub">${esc(NUTRITION_GOALS[needs.goal].label)}</span>`}</div>
+      ${needs.missing
+        ? `<div class="inline-empty">${icon('info', 15)}<span>Complétez votre profil (${esc(needs.missing.join(', '))}) dans <a href="#/parametres">Paramètres</a> pour calculer votre quota.</span></div>`
+        : `<div class="stat-value">${needs.kcal.toLocaleString('fr-FR')}<small>kcal / jour</small></div>
+           <div class="macro-line"><span><b>${needs.protein} g</b> protéines</span><span><b>${needs.carbs} g</b> glucides</span><span><b>${needs.fat} g</b> lipides</span></div>`}
+      <div class="divider"></div>
+      <div data-water-slot></div>
+    </div>`;
+  renderWaterCard(host.querySelector('[data-water-slot]'), { compact: true, embedded: true });
+}
+
+function goalRows() {
+  const t = today();
+  const has = (code) => state.checks.some((c) => c.code === code && c.day === t);
+  const isTraining = (state.profile?.training_weekdays || [1, 2, 3, 4, 5]).includes(isoDow(t));
+  const goal = state.profile?.water_goal_ml || 2500;
+  const w = waterTotal();
+  const rows = [
+    { code: 'water', title: `Boire ${fmtLiters(goal)}`, xp: 10, done: has('water'), auto: true,
+      meta: `${fmtLiters(w)} / ${fmtLiters(goal)} — validé automatiquement` },
+    { code: 'sleep', title: 'Dormir au moins 7 h', xp: 20, done: has('sleep'), auto: false, meta: 'À cocher le matin' },
+  ];
+  if (isTraining) rows.push({ code: 'session', title: 'Faire ma séance du jour', xp: 30, done: has('session'), auto: true,
+    meta: has('session') ? 'Séance terminée' : 'Auto. en fin de séance' });
+  return { rows, isTraining };
+}
+
+function renderGoals(host) {
+  const { rows, isTraining } = goalRows();
+  const done = rows.filter((r) => r.done).length;
+  const pct = Math.round((done / rows.length) * 100);
+  host.innerHTML = `
+    <div class="card goals-card" id="goals">
+      <div class="card-head"><h2 class="card-title">${icon('target', 18)} Objectifs du jour</h2></div>
+      <div class="goals-progress">
+        <div class="gp-text"><span data-progress-label>${done}/${rows.length} objectifs terminés — ${pct} %</span><b>${pct} %</b></div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+      </div>
+      <ul class="goal-list">
+        ${rows.map((r) => `
+          <li class="goal ${r.done ? 'done' : ''}" data-goal="${r.code}">
+            <button class="goal-check" role="checkbox" aria-checked="${r.done}" aria-label="${esc(r.title)}" ${r.auto ? 'disabled title="Validé automatiquement"' : ''} data-toggle="${r.code}">${icon('check', 17)}</button>
+            <div class="goal-main">
+              <div class="goal-title">${esc(r.title)}</div>
+              <div class="goal-meta"><span>${icon(r.auto ? 'bolt' : 'clock', 13)} ${esc(r.meta)}</span></div>
+            </div>
+            <span class="xp-tag">+${r.xp} XP</span>
+            ${r.code === 'session' && !r.done ? `<a class="btn btn-accent btn-sm" href="#/entrainement">Lancer</a>` : ''}
+          </li>`).join('')}
+      </ul>
+      ${isTraining ? '' : `<p class="muted small" style="margin:12px 2px 4px">${icon('moon', 14, 'inline-ic')} Jour de repos : l’objectif séance ne s’applique pas aujourd’hui.</p>`}
+    </div>`;
+  host.querySelector('[data-toggle="sleep"]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const was = btn.getAttribute('aria-checked') === 'true';
+    btn.disabled = true;
+    btn.setAttribute('aria-checked', String(!was));
+    if (!was) btn.classList.add('pop');
+    try {
+      const res = await api.setSleep(!was);
+      if (res?.xp_gained) floatReward(btn, `+${res.xp_gained} XP`);
+      const before = goalRows().rows.every((r) => r.done);
+      await reloadGamification();
+      if (!before && goalRows().rows.every((r) => r.done)) toast('Tous les objectifs du jour sont terminés ! Bonus +25 XP', 'xp', 3800);
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+      renderGoals(host);
+    }
+  });
 }

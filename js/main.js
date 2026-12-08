@@ -13,6 +13,10 @@ import * as settings from './views/settings.js';
 
 bootTheme();
 
+// Pas de zoom sur mobile (pincement et double-tape), y compris sur iOS
+['gesturestart', 'gesturechange', 'gestureend'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
 const ROUTES = [
   { id: 'accueil', label: 'Accueil', icon: 'home', view: home },
   { id: 'entrainement', label: 'Entraînement', icon: 'dumbbell', view: training },

@@ -1,0 +1,113 @@
+// Calculs d'entraînement : 1RM estimé, dernières performances, semaine, résumés.
+import { addDays, isoDow, todayIn } from './dates.js';
+
+/** 1RM estimé (formule d'Epley), uniquement pour 1 à 12 répétitions réussies */
+export function e1rm(weight, reps) {
+  const w = Number(weight), r = Number(reps);
+  if (!w || !r || r < 1 || r > 12) return null;
+  return r === 1 ? w : Math.round(w * (1 + r / 30) * 10) / 10;
+}
+
+export function sessionDay(session, tz) {
+  return todayIn(tz, new Date(session.started_at));
+}
+
+export function finishedSessions(sessions) {
+  return sessions.filter((s) => s.finished_at).sort((a, b) => b.started_at.localeCompare(a.started_at));
+}
+
+/** Séances terminées cette semaine (lundi → dimanche) */
+export function weekSessions(sessions, today, tz) {
+  const monday = addDays(today, 1 - isoDow(today));
+  const sunday = addDays(monday, 6);
+  return finishedSessions(sessions).filter((s) => {
+    const d = sessionDay(s, tz);
+    return d >= monday && d <= sunday;
+  });
+}
+
+export function weekDays(today) {
+  const monday = addDays(today, 1 - isoDow(today));
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
+}
+
+/** Séries de la dernière séance terminée contenant cet exercice (hors séance en cours) */
+export function lastPerformance(exerciseId, sessions, sets, excludeSessionId = null) {
+  for (const s of finishedSessions(sessions)) {
+    if (s.id === excludeSessionId) continue;
+    const list = sets
+      .filter((x) => x.session_id === s.id && x.exercise_id === exerciseId && x.done)
+      .sort((a, b) => a.set_order - b.set_order);
+    if (list.length) return { session: s, sets: list };
+  }
+  return null;
+}
+
+const fmtNum = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+
+export function fmtDuration(sec) {
+  if (sec === null || sec === undefined) return '';
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m ? `${m} min${s ? ` ${String(s).padStart(2, '0')} s` : ''}` : `${s} s`;
+}
+
+export function fmtDistance(m) {
+  if (m === null || m === undefined) return '';
+  return m >= 1000 ? `${fmtNum(m / 1000)} km` : `${m} m`;
+}
+
+export const SET_TYPES = {
+  normale: { label: 'Normale', short: '' },
+  degressive: { label: 'Dégressive', short: 'D' },
+  ratee: { label: 'Ratée', short: 'R' },
+};
+
+/** Texte court d'une série : « 80 kg × 12 · RPE 8 (D) » */
+export function setLabel(x) {
+  const parts = [];
+  if (x.weight_kg !== null && x.weight_kg !== undefined && x.reps) parts.push(`${fmtNum(x.weight_kg)} kg × ${x.reps}`);
+  else if (x.reps) parts.push(`${x.reps} rép.`);
+  else if (x.weight_kg) parts.push(`${fmtNum(x.weight_kg)} kg`);
+  if (x.distance_m) parts.push(fmtDistance(x.distance_m));
+  if (x.duration_s) parts.push(fmtDuration(x.duration_s));
+  let t = parts.join(' · ') || '—';
+  if (x.rpe) t += ` · RPE ${fmtNum(x.rpe)}`;
+  const st = SET_TYPES[x.set_type]?.short;
+  if (st) t += ` (${st === 'D' ? 'dégressive' : 'ratée'})`;
+  return t;
+}
+
+/** Résumé d'une séance pour l'historique */
+export function summarizeSession(session, sets) {
+  const own = sets.filter((x) => x.session_id === session.id && x.done)
+    .sort((a, b) => a.exercise_order - b.exercise_order || a.set_order - b.set_order);
+  const byEx = new Map();
+  for (const x of own) {
+    if (!byEx.has(x.exercise_id)) byEx.set(x.exercise_id, { id: x.exercise_id, name: x.exercise_name, sets: [] });
+    byEx.get(x.exercise_id).sets.push(x);
+  }
+  const volume = own.reduce((a, x) => a + (x.set_type !== 'ratee' && x.weight_kg && x.reps ? x.weight_kg * x.reps : 0), 0);
+  const minutes = session.finished_at ? Math.max(1, Math.round((new Date(session.finished_at) - new Date(session.started_at)) / 60000)) : null;
+  return { exercises: [...byEx.values()], setCount: own.length, volume: Math.round(volume), minutes };
+}
+
+/** Progression d'un exercice : un point par séance terminée */
+export function exerciseHistory(exerciseId, sessions, sets, tz) {
+  const out = [];
+  for (const s of [...finishedSessions(sessions)].reverse()) {
+    const list = sets.filter((x) => x.session_id === s.id && x.exercise_id === exerciseId && x.done);
+    if (!list.length) continue;
+    const ok = list.filter((x) => x.set_type !== 'ratee');
+    const best = ok.reduce((b, x) => (!b || (x.weight_kg || 0) > (b.weight_kg || 0) || ((x.weight_kg || 0) === (b.weight_kg || 0) && (x.reps || 0) > (b.reps || 0)) ? x : b), null);
+    const bestE1rm = Math.max(0, ...ok.map((x) => e1rm(x.weight_kg, x.reps) || 0)) || null;
+    out.push({
+      day: sessionDay(s, tz), session: s, sets: list, best,
+      maxWeight: Math.max(0, ...ok.map((x) => Number(x.weight_kg) || 0)) || null,
+      maxReps: Math.max(0, ...ok.map((x) => x.reps || 0)) || null,
+      maxDuration: Math.max(0, ...ok.map((x) => x.duration_s || 0)) || null,
+      maxDistance: Math.max(0, ...ok.map((x) => x.distance_m || 0)) || null,
+      e1rm: bestE1rm,
+    });
+  }
+  return out;
+}

@@ -1,6 +1,6 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
 import * as api from '../data/api.js';
-import { state, emit, today } from '../core/store.js';
+import { state, emit, today, subscribe } from '../core/store.js';
 import { icon } from '../core/icons.js';
 import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js';
 import { THEMES, getTheme } from '../theme/themes.js';
@@ -34,19 +34,44 @@ const SHARE = [
   { key: 'share_weight', label: 'Poids', group: 'perso' },
 ];
 
+const SECTIONS = [
+  { id: 'profile', icon: 'user', title: 'Profil', sub: () => [state.profile.pseudo, state.profile.weight_kg && `${state.profile.weight_kg} kg`].filter(Boolean).join(' · ') || 'Informations personnelles' },
+  { id: 'appearance', icon: 'palette', title: 'Apparence et thèmes', sub: () => getTheme(currentTheme().theme).name },
+  { id: 'privacy', icon: 'shield', title: 'Confidentialité', sub: () => (state.profile.is_public ? 'Profil public' : 'Profil privé') },
+  { id: 'account', icon: 'settings', title: 'Compte', sub: () => state.session?.user?.email || '' },
+];
+let openSection = null;
+
 export function render(view) {
   view.innerHTML = `
     <header class="page-head"><div><div class="eyebrow">Compte & préférences</div><h1 class="page-title">Paramètres</h1></div></header>
-    <div class="stack">
-      <section data-profile></section>
-      <section data-appearance></section>
-      <section data-privacy></section>
-      <section data-account></section>
+    <div class="settings-page">
+      ${SECTIONS.map((x) => `
+        <details class="card acc" data-acc="${x.id}" ${openSection === x.id ? 'open' : ''}>
+          <summary><span class="acc-ic">${icon(x.icon, 18)}</span><span class="acc-text"><b>${x.title}</b><small data-acc-sub>${esc(x.sub())}</small></span><span class="acc-chev">${icon('down', 18)}</span></summary>
+          <div class="acc-body" data-${x.id}></div>
+        </details>`).join('')}
     </div>`;
-  renderProfile(view.querySelector('[data-profile]'));
-  renderAppearance(view.querySelector('[data-appearance]'));
-  renderPrivacy(view.querySelector('[data-privacy]'));
-  renderAccount(view.querySelector('[data-account]'));
+  const painters = { profile: renderProfile, appearance: renderAppearance, privacy: renderPrivacy, account: renderAccount };
+  view.querySelectorAll('[data-acc]').forEach((d) => {
+    const id = d.dataset.acc;
+    const body = d.querySelector('.acc-body');
+    if (d.open) painters[id](body);
+    d.addEventListener('toggle', () => {
+      if (!d.open) { if (openSection === id) openSection = null; return; }
+      openSection = id;
+      view.querySelectorAll('[data-acc]').forEach((o) => { if (o !== d) o.open = false; });
+      painters[id](body);
+      setTimeout(() => d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+    });
+  });
+  return subscribe((w) => {
+    if (w !== 'profile') return;
+    view.querySelectorAll('[data-acc]').forEach((d) => {
+      const x = SECTIONS.find((y) => y.id === d.dataset.acc);
+      d.querySelector('[data-acc-sub]').textContent = x.sub();
+    });
+  });
 }
 
 /* ------------------------------ PROFIL ------------------------------ */

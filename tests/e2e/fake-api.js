@@ -9,11 +9,11 @@ const fresh = () => ({
   session: null,
   profile: {
     id: 'u1', pseudo: null, timezone: 'Europe/Paris', theme: 'midnight-black', color_mode: 'dark', water_goal_ml: 2500,
-    training_weekdays: [1, 2, 3, 4, 5, 6, 7], nutrition_goal: 'maintien',
+    training_weekdays: [1, 2, 3, 4, 5, 6, 7], nutrition_goal: 'maintien', rank_refs: {},
     is_public: false, share_level: false, share_ranks: false, share_records: false, share_stats: false, share_progress: false,
     share_photos: false, share_measurements: false, share_nutrition: false, share_age: false, share_height: false, share_weight: false,
   },
-  checks: [], xp: [], badges: [], water: [], templates: [], tplEx: [], sessions: [], sets: [], body: [], food: [], customFoods: [], photos: [],
+  checks: [], xp: [], badges: [], water: [], templates: [], tplEx: [], sessions: [], sets: [], body: [], food: [], customFoods: [], photos: [], ranks: [],
   defs: [
     { code: 'first_goal', name: 'Premier pas', description: 'Valider un premier objectif du jour.', category: 'objectifs', xp: 10 },
     { code: 'perfect_day', name: 'Journée parfaite', description: 'Terminer tous les objectifs d’une journée.', category: 'objectifs', xp: 20 },
@@ -171,3 +171,13 @@ export async function fetchExercisePhotos() { return delay(db.photos); }
 export async function saveExercisePhoto(exercise_id, image_data) { db.photos = db.photos.filter((p) => p.exercise_id !== exercise_id).concat([{ exercise_id, image_data }]); return delay({ exercise_id }); }
 export async function deleteExercisePhoto(exercise_id) { db.photos = db.photos.filter((p) => p.exercise_id !== exercise_id); return delay(); }
 export async function reorderTemplates(ids) { ids.forEach((id, i) => { const t = db.templates.find((x) => x.id === id); if (t) t.position = i + 1; }); db.templates.sort((a, b) => a.position - b.position); return delay(); }
+
+export async function fetchUserRanks() { return delay(db.ranks); }
+export async function insertUserRanks(rows) {
+  const out = [];
+  for (const r of rows) {
+    if (db.ranks.some((x) => x.rank_ex === r.rank_ex && x.level === r.level)) continue;
+    const row = { ...r, achieved_at: now() }; db.ranks.push(row); out.push(row);
+  }
+  return delay(out);
+}

@@ -1,6 +1,7 @@
 // PROGRESSION — niveau, composition corporelle, progression par exercice, historique des séances
 import * as api from '../data/api.js';
-import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining } from '../core/store.js';
+import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks } from '../core/store.js';
+import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js';
 import { icon } from '../core/icons.js';
 import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js';
 import { levelProgress, xpForLevel } from '../logic/xp.js';
@@ -23,20 +24,24 @@ export function render(view) {
     <header class="page-head"><div><div class="eyebrow">Évolution & performances</div><h1 class="page-title">Progression</h1></div></header>
     <div class="stack">
       <section data-level></section>
+      <section data-ranks></section>
       <section data-body></section>
       <section data-ex></section>
       <section data-history></section>
     </div>`;
   const h = (k) => view.querySelector(`[data-${k}]`);
   paintLevel(h('level'));
+  paintRanks(h('ranks'));
   paintBody(h('body'));
+  syncRanks().then((promos) => promos.forEach((p) => toast(`Nouveau rang : ${p.rank.name} — ${p.ex.name}`, 'badge', 5000))).catch(() => {});
   paintExercise(h('ex'));
   paintHistory(h('history'));
   reloadGamification().catch(() => {});
   return subscribe((w) => {
     if (w === 'xp') paintLevel(h('level'));
     if (w === 'body') paintBody(h('body'));
-    if (w === 'training') { paintExercise(h('ex')); paintHistory(h('history')); }
+    if (w === 'training') { paintExercise(h('ex')); paintHistory(h('history')); paintRanks(h('ranks')); }
+    if (w === 'ranks' || w === 'profile' || w === 'body') paintRanks(h('ranks'));
   });
 }
 
@@ -53,6 +58,75 @@ function paintLevel(host) {
         </div>
       </div>
     </div>`;
+}
+
+/* -------------------------------- RANGS -------------------------------- */
+let rankFamily = '';
+const fmtKg = (v) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
+export function emblemHTML(rank, size = 44) {
+  if (!rank) return `<span class="emblem none" style="--s:${size}px">${icon('lock', Math.round(size * 0.4))}</span>`;
+  const sub = rank.name.split(' ')[1] || '';
+  return `<span class="emblem tier-${rank.tier}" style="--s:${size}px;--rc:var(--rank-${rank.tier})" title="${esc(rank.name)}"><b>${rank.tier === 'saiyan' ? '★' : esc(sub)}</b></span>`;
+}
+
+function paintRanks(host) {
+  const all = allRankStatuses();
+  const disabled = all.find((x) => x.disabled);
+  const list = all.filter((x) => !rankFamily || x.ex.family === rankFamily);
+  const ranked = all.filter((x) => !x.disabled && x.rank);
+  host.innerHTML = `
+    <div class="card">
+      <div class="card-head"><h2 class="card-title">${icon('trophy', 18)} Rangs par exercice</h2><span class="card-sub">${ranked.length}/25 classés</span></div>
+      <div class="rank-ladder" aria-label="Les 19 rangs">${['bronze', 'argent', 'or', 'platine', 'diamant', 'mythique', 'saiyan'].map((t) => `<span class="rl tier-${t}" style="--rc:var(--rank-${t})">${t === 'saiyan' ? 'Saiyan' : t.charAt(0).toUpperCase() + t.slice(1)}</span>`).join('')}</div>
+      ${disabled ? `<div class="inline-empty" style="margin:10px 0">${icon('info', 15)}<span>${esc(disabled.reason)} <a href="#/parametres">Paramètres</a></span></div>` : `
+      <div class="chips-scroll" style="margin:12px 0 10px">
+        <button type="button" class="chip ${!rankFamily ? 'on' : ''}" data-fam="">Tous</button>
+        ${Object.entries(FAMILIES).map(([k, f]) => `<button type="button" class="chip ${rankFamily === k ? 'on' : ''}" data-fam="${k}">${f.label}</button>`).join('')}
+      </div>
+      <ul class="rank-list">${list.map((st) => `
+        <li class="rank-item" data-rank="${st.ex.id}" role="button" tabindex="0">
+          ${emblemHTML(st.rank)}
+          <div class="rank-main">
+            <div class="rank-top"><span class="rank-ex">${esc(st.ex.name)}</span><span class="rank-name" style="color:${st.rank ? `var(--rank-${st.rank.tier})` : 'var(--muted)'}">${st.rank ? esc(st.rank.name) : st.best ? 'Non classé' : 'Provisoire'}</span></div>
+            <div class="bar thin"><i style="width:${st.pct}%;${st.nextRank ? `background:var(--rank-${st.nextRank.tier})` : ''}"></i></div>
+            <div class="rank-sub">${st.best ? `Record ${fmtKg(st.best.perf)} ${unitLabel(st.ex)}` : 'Aucune performance enregistrée'}${st.next !== null ? ` · ${esc(st.nextRank.name)} à ${fmtKg(st.next)}` : ' · rang maximal'}</div>
+          </div>
+        </li>`).join('')}</ul>
+      <p class="muted small" style="margin:10px 2px 0">Calcul sur votre meilleur 1RM estimé (séries réussies de 1 à 12 rép.), selon votre poids, votre sexe et votre âge. Un rang obtenu reste acquis.</p>`}
+    </div>`;
+  host.querySelectorAll('[data-fam]').forEach((b) => b.addEventListener('click', () => { rankFamily = b.dataset.fam; paintRanks(host); }));
+  host.querySelectorAll('[data-rank]').forEach((li) => {
+    const open = () => rankDetail(all.find((x) => x.ex.id === li.dataset.rank));
+    li.addEventListener('click', open);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+  });
+}
+
+function rankDetail(st) {
+  openModal({
+    title: st.ex.name, wide: true,
+    body: `
+      <div class="rank-hero">${emblemHTML(st.rank, 64)}<div><div class="rank-name big" style="color:${st.rank ? `var(--rank-${st.rank.tier})` : 'var(--muted)'}">${st.rank ? esc(st.rank.name) : 'Pas encore classé'}</div>
+        <div class="muted small">${st.best ? `Record : ${fmtKg(st.best.perf)} ${unitLabel(st.ex)} (1RM estimé)` : 'Terminez une séance avec cet exercice pour être classé·e.'}</div></div></div>
+      <table class="rank-table"><thead><tr><th>Rang</th><th>Seuil (${unitLabel(st.ex)})</th></tr></thead><tbody>
+        ${RANKS.map((r, i) => `<tr class="${st.level >= i ? 'got' : ''} ${st.level === i ? 'current' : ''}"><td><span class="dot" style="background:var(--rank-${r.tier})"></span>${esc(r.name)}</td><td>${fmtKg(st.values[i])}${st.level >= i ? ` ${icon('check', 13, 'inline-ic')}` : ''}</td></tr>`).join('')}
+      </tbody></table>
+      ${st.ex.machine ? `<div class="field"><span>Référence Or 3 pour votre machine <span class="field-hint">par défaut ${st.ex.ref} kg (homme 90 kg, 18–29 ans)</span></span>
+        <div class="override" style="margin:0"><input name="ref" type="number" inputmode="decimal" min="1" max="2000" step="0.5" value="${state.profile.rank_refs?.[st.ex.id] ?? ''}" placeholder="${st.ex.ref}"><button type="button" class="btn btn-ghost btn-sm" data-save-ref>Enregistrer</button></div></div>` : ''}
+      <p class="muted small" style="margin:0">Exercices comptés : ${st.ex.ids.map((id) => esc(id.replace(/_/g, ' '))).join(', ')}.</p>`,
+    actions: [{ label: 'Fermer', value: null }],
+    onMount: (form, close) => {
+      form.querySelector('[data-save-ref]')?.addEventListener('click', async () => {
+        const v = form.ref.value.trim() ? Number(form.ref.value.replace(',', '.')) : null;
+        if (v !== null && !(v > 0 && v <= 2000)) { form.ref.classList.add('invalid'); return; }
+        const refs = { ...(state.profile.rank_refs || {}) };
+        if (v === null) delete refs[st.ex.id]; else refs[st.ex.id] = v;
+        try { state.profile = await api.updateProfile({ rank_refs: refs }); emit('profile'); toast('Référence enregistrée', 'success'); close(null); syncRanks().catch(() => {}); }
+        catch (e) { toast(errorMessage(e), 'error'); }
+      });
+    },
+  });
 }
 
 /* ------------------------------ COMPOSITION ------------------------------ */
@@ -152,14 +226,16 @@ function exercisesWithHistory() {
 function paintExercise(host) {
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const all = exercisesWithHistory();
-  const found = exQuery ? all.filter((e) => norm(e.name).includes(norm(exQuery))) : all.slice(0, 8);
+  const selName = all.find((e) => e.id === exSelected)?.name;
+  const showRes = exQuery.trim() && exQuery !== selName;
+  const found = showRes ? all.filter((e) => norm(e.name).includes(norm(exQuery.trim()))).slice(0, 10) : [];
   if (exSelected && !all.some((e) => e.id === exSelected)) exSelected = null;
   host.innerHTML = `
     <div class="card">
       <div class="card-head"><h2 class="card-title">${icon('progress', 18)} Progression par exercice</h2></div>
       ${all.length ? `
         <label class="search-field">${icon('search', 18)}<input type="search" data-q placeholder="Rechercher un exercice…" value="${esc(exQuery)}" autocomplete="off"></label>
-        <div class="chips-wrap" data-results>${found.map((e) => `<button type="button" class="chip ${e.id === exSelected ? 'on' : ''}" data-pick="${esc(e.id)}">${esc(e.name)}</button>`).join('') || '<span class="muted small">Aucun exercice trouvé</span>'}</div>
+        ${showRes ? `<ul class="search-results" data-results>${found.map((e) => `<li><button type="button" class="${e.id === exSelected ? 'on' : ''}" data-pick="${esc(e.id)}">${esc(e.name)}<span class="muted small">${e.count} série${e.count > 1 ? 's' : ''}</span></button></li>`).join('') || '<li class="muted small" style="padding:8px">Aucun exercice trouvé parmi vos séances</li>'}</ul>` : ''}
         <div data-detail></div>`
       : `<div class="empty"><div class="empty-ic">${icon('progress', 22)}</div><strong>Pas encore de données</strong><p>Terminez une séance : la progression de chaque exercice apparaîtra ici.</p></div>`}
     </div>`;
@@ -171,7 +247,11 @@ function paintExercise(host) {
     paintExercise(host);
     const nq = host.querySelector('[data-q]'); nq.focus(); nq.setSelectionRange(pos, pos);
   });
-  host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { exSelected = b.dataset.pick; paintExercise(host); }));
+  host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    exSelected = b.dataset.pick;
+    exQuery = all.find((e) => e.id === exSelected)?.name || '';
+    paintExercise(host);
+  }));
   if (exSelected) paintExerciseDetail(host.querySelector('[data-detail]'), exSelected);
 }
 

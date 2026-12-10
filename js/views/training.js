@@ -1,6 +1,6 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
 import * as api from '../data/api.js';
-import { state, subscribe, tz, reloadTraining, reloadGamification } from '../core/store.js';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks } from '../core/store.js';
 import { icon } from '../core/icons.js';
 import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js';
 import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js';
@@ -611,6 +611,7 @@ async function finish(view, live) {
     else toast('Séance terminée et enregistrée', 'success');
     await reloadTraining();
     reloadGamification().catch(() => {});
+    syncRanks().then((promos) => promos.forEach((p) => toast(`Nouveau rang : ${p.rank.name} — ${p.ex.name}`, 'badge', 5000))).catch(() => {});
   } catch (e) { toast(errorMessage(e), 'error'); }
 }
 

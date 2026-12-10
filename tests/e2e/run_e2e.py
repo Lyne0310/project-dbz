@@ -100,6 +100,11 @@ with sync_playwright() as p:
 
     print('Paramètres')
     page.click('.nav [data-route="parametres"]')
+    expect(page.locator('.acc')).to_have_count(4)
+    ph = page.evaluate('document.documentElement.scrollHeight')
+    assert ph <= 844 + 40, ph
+    ok('paramètres compacts : les 4 sections tiennent sur un écran')
+    page.click('[data-acc="profile"] summary')
     for name, val in [('birth_date', '1998-06-01'), ('height_cm', '165'), ('weight_kg', '56')]:
         page.fill(f'input[name={name}]', val); page.locator(f'input[name={name}]').dispatch_event('change')
         expect(page.locator('[data-save]')).to_contain_text('Enregistré')
@@ -348,7 +353,7 @@ with sync_playwright() as p:
 
     print('Progression')
     page.click('.nav [data-route="progression"]')
-    expect(page.locator('.stack > section')).to_have_count(4)
+    expect(page.locator('.stack > section')).to_have_count(5)
     def measure(day, weight, fat, muscle):
         page.click('[data-body] [data-add]')
         d = page.locator('dialog.modal')
@@ -366,6 +371,7 @@ with sync_playwright() as p:
     page.click('[data-m="muscle_mass_kg"]')
     expect(page.locator('[data-body] .delta')).to_contain_text('+0,8 kg')
     ok('graphiques poids / masse grasse / masse musculaire')
+    expect(page.locator('[data-ex] [data-pick]')).to_have_count(0)   # seulement la barre de recherche
     page.fill('[data-ex] [data-q]', 'presse')
     page.click('[data-pick]')
     expect(page.locator('[data-ex] .line-chart')).to_be_visible()
@@ -378,6 +384,40 @@ with sync_playwright() as p:
     ok('historique : séances avec date et performances')
     page.screenshot(path=f'{SHOTS}/06-progression-mobile.png', full_page=True)
 
+
+    print('Rangs')
+    page.click('.nav [data-route="progression"]')
+    expect(page.locator('[data-ranks] .rank-item')).to_have_count(25)
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Bronze 3')
+    expect(page.locator('[data-rank="hip_thrust"] .rank-name')).to_have_text('Provisoire')
+    page.click('[data-rank="leg_press"]')
+    expect(page.locator('dialog.modal .rank-table tbody tr')).to_have_count(19)
+    expect(page.locator('dialog.modal .rank-table tr.current')).to_contain_text('Bronze 3')
+    expect(page.locator('dialog.modal .rank-table tr').nth(9)).to_contain_text('245')   # Or 3 = 420 × (56/90)^0,67 × 0,80 ≈ 244,5 → 245
+    page.fill('dialog.modal input[name=ref]', '300'); page.click('dialog.modal [data-save-ref]')
+    expect(page.locator('dialog.modal')).to_have_count(0)
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 2')   # référence plus basse : seuils recalculés
+    page.click('[data-rank="leg_press"]'); page.fill('dialog.modal input[name=ref]', ''); page.click('dialog.modal [data-save-ref]')
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 2')   # rang déjà obtenu : conservé
+    ok('rangs : 25 exercices, 19 seuils, rang calculé (Presse : Bronze 3), référence machine, seuils recalculés, titre conservé')
+    page.click('[data-fam="jambes"]')
+    expect(page.locator('[data-ranks] .rank-item')).to_have_count(7)
+    ok('rangs filtrés par famille')
+    page.screenshot(path=f'{SHOTS}/09-rangs-mobile.png', full_page=True)
+    page.click('.nav [data-route="parametres"]')
+    page.click('[data-acc="appearance"] summary')
+    page.locator('[data-apply="gold-elite"]').click()
+    assert page.evaluate("document.documentElement.dataset.theme") == 'gold-elite'
+    expect(page.locator('[data-acc="appearance"] [data-acc-sub]')).to_have_text('Gold Elite')
+    page.screenshot(path=f'{SHOTS}/10-parametres-mobile.png', full_page=True)
+    ok('thème appliqué depuis les paramètres compacts')
+
+    print('Largeur')
+    for r in ['accueil', 'entrainement', 'nutrition', 'progression', 'parametres']:
+        page.click(f'.nav [data-route="{r}"]'); page.wait_for_timeout(400)
+        wide = page.evaluate("""[...document.querySelectorAll('#view *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth + 1 && !e.closest('.chips-scroll'); }).map(e => e.className).slice(0, 3)""")
+        assert not wide, (r, wide)
+    ok('aucun élément ne dépasse de l’écran (5 onglets, mobile)')
 
     print('Ordinateur')
     desk = browser.new_context(viewport={'width': 1440, 'height': 960}, timezone_id='Europe/Paris', locale='fr-FR')

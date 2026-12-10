@@ -259,3 +259,12 @@ export async function reorderTemplates(ids) {
     if (error) throw error;
   }
 }
+
+/* ---------------- Rangs ---------------- */
+export async function fetchUserRanks() {
+  return unwrap(await client().from('user_ranks').select('rank_ex,level,performance,achieved_at'));
+}
+export async function insertUserRanks(rows) {
+  if (!rows.length) return [];
+  return unwrap(await client().from('user_ranks').upsert(rows, { onConflict: 'user_id,rank_ex,level', ignoreDuplicates: true }).select('rank_ex,level,performance,achieved_at'));
+}

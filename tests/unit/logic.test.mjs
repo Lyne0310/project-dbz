@@ -87,9 +87,9 @@ test('XP : niveaux cohérents', () => {
   assert.deepEqual([p.level, p.current, p.needed, p.toNext, p.pct], [2, 50, 200, 150, 25]);
 });
 
-test('thèmes : 10 thèmes complets, palettes claire et sombre', () => {
-  assert.equal(THEMES.length, 10);
-  assert.equal(new Set(THEMES.map((t) => t.id)).size, 10);
+test('thèmes : 15 thèmes complets, palettes claire et sombre', () => {
+  assert.equal(THEMES.length, 15);
+  assert.equal(new Set(THEMES.map((t) => t.id)).size, 15);
   const keys = ['bg', 'bg2', 'surface', 'surface2', 'border', 'text', 'muted', 'accent', 'accent2', 'btn', 'onBtn'];
   for (const t of THEMES) for (const m of ['dark', 'light']) for (const k of keys) assert.match(t[m][k], /^#[0-9a-f]{6}$/i, `${t.id}.${m}.${k}`);
 });

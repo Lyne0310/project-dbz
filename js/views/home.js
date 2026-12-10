@@ -1,14 +1,14 @@
 // ACCUEIL — niveau, entraînements de la semaine, calories + eau, 3 objectifs du jour
-import * as api from '../data/api.js?v=312';
-import { state, subscribe, today, tz, xpTotal, reloadGamification } from '../core/store.js?v=312';
-import { icon } from '../core/icons.js?v=312';
-import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js?v=312';
-import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js?v=312';
-import { levelProgress } from '../logic/xp.js?v=312';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=312';
-import { totals, gauge } from '../logic/food.js?v=312';
-import { weekSessions, weekDays, sessionDay } from '../logic/training.js?v=312';
-import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js?v=312';
+import * as api from '../data/api.js?v=320';
+import { state, subscribe, today, tz, xpTotal, reloadGamification } from '../core/store.js?v=320';
+import { icon } from '../core/icons.js?v=320';
+import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js?v=320';
+import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js?v=320';
+import { levelProgress } from '../logic/xp.js?v=320';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=320';
+import { totals, gauge } from '../logic/food.js?v=320';
+import { weekSessions, weekDays, sessionDay } from '../logic/training.js?v=320';
+import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js?v=320';
 
 export function render(view) {
   const t = today();

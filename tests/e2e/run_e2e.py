@@ -429,6 +429,15 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.dataset.theme") == 'gold-elite'
     expect(page.locator('[data-acc="appearance"] [data-acc-sub]')).to_have_text('Gold Elite')
     page.screenshot(path=f'{SHOTS}/10-parametres-mobile.png', full_page=True)
+    expect(page.locator('[data-theme-card]')).to_have_count(15)
+    page.locator('[data-apply="sakura"]').scroll_into_view_if_needed(); page.locator('[data-apply="sakura"]').click()
+    assert page.evaluate("document.documentElement.dataset.decor") == 'sakura'
+    box = page.locator('[data-acc="appearance"] > summary').bounding_box()
+    assert box['y'] >= -1 and box['y'] < 100, box      # le titre reste visible en haut
+    page.locator('[data-acc="appearance"] > summary').click()
+    expect(page.locator('[data-acc="appearance"]')).not_to_have_attribute('open', '')
+    ok('15 thèmes (dont 5 illustrés) ; section fermable depuis son titre qui reste visible')
+    page.click('[data-acc="appearance"] summary')
     ok('thème appliqué depuis les paramètres compacts')
     page.click('[data-acc="account"] summary')
     expect(page.locator('[data-acc="account"] [data-logout]')).to_be_visible()

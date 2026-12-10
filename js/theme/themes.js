@@ -70,6 +70,36 @@ export const THEMES = [
     dark:  T('#0e0805', '#1a0e07', '#1d1612', '#261d17', '#3a2a20', '#fbf3ec', '#b29b8a', '#ff7a1a', '#d9965b', '#f26b0f', '#ffffff'),
     light: T('#fbf4ee', '#f5e7db', '#ffffff', '#fdf8f4', '#efdccb', '#1e1008', '#7a5e4a', '#d4570a', '#b87333', '#c2500a', '#ffffff'),
   },
+  {
+    id: 'rose-poudre', name: 'Rose poudré', native: 'light', decor: 'coeurs',
+    description: 'Vieux rose tendre, petits cœurs',
+    light: T('#fbf1f3', '#f6e1e7', '#ffffff', '#fdf5f7', '#f0d7df', '#3a1220', '#7d5563', '#d4537e', '#ed93b1', '#b8446c', '#ffffff'),
+    dark:  T('#1a0f13', '#2a1520', '#24151c', '#2e1b24', '#45283a', '#fbeaf0', '#c39aab', '#ed93b1', '#f4c0d1', '#ed93b1', '#2a0f1b'),
+  },
+  {
+    id: 'lavande', name: 'Lavande', native: 'light', decor: 'lavande',
+    description: 'Violet doux, brins de lavande',
+    light: T('#f4f1fb', '#e9e3f8', '#ffffff', '#f8f6fd', '#e0d9f3', '#221d45', '#5f5a85', '#7f77dd', '#afa9ec', '#5d54c4', '#ffffff'),
+    dark:  T('#120f22', '#1d1838', '#1b1730', '#231e3c', '#352f57', '#eeedfe', '#a9a4d6', '#afa9ec', '#cecbf6', '#afa9ec', '#1a1640'),
+  },
+  {
+    id: 'peche', name: 'Pêche', native: 'light', decor: 'peches',
+    description: 'Corail pêche, petits fruits',
+    light: T('#fff4ed', '#fde4d6', '#ffffff', '#fff8f3', '#f6dccd', '#3d1a0c', '#7d5544', '#e0703f', '#f0997b', '#c75a2c', '#ffffff'),
+    dark:  T('#1a0f0a', '#2b170e', '#251710', '#2f1d14', '#4a2e20', '#fdeee6', '#c9a08c', '#f0997b', '#f5c4b3', '#f0997b', '#3a1408'),
+  },
+  {
+    id: 'sakura', name: 'Sakura', native: 'light', decor: 'sakura',
+    description: 'Rose cerisier, fleurs en fond',
+    light: T('#fdf2f6', '#f9e1ea', '#ffffff', '#fff7fa', '#f3d6e1', '#3d1424', '#81566a', '#e0709a', '#f4b6cb', '#c2507c', '#ffffff'),
+    dark:  T('#160d12', '#26131d', '#22141b', '#2c1a23', '#44283a', '#fdeef4', '#c89cb0', '#f4a3bf', '#fbd3e0', '#f4a3bf', '#3a1024'),
+  },
+  {
+    id: 'licorne', name: 'Licorne', native: 'light', decor: 'licorne',
+    description: 'Arc-en-ciel pastel, licornes et étoiles',
+    light: T('#fdf8ff', '#e9f4ff', '#ffffff', '#fbf7ff', '#eadff8', '#2a1f4a', '#6a5f8c', '#9b6dff', '#ff8fc8', '#7a4fe0', '#ffffff'),
+    dark:  T('#120d24', '#1a1636', '#1c1733', '#251f42', '#3a3262', '#f6f0ff', '#b3a8da', '#c3a6ff', '#ffb3dc', '#c3a6ff', '#1d1240'),
+  },
 ];
 
 export const DEFAULT_THEME = 'midnight-black';

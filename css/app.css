@@ -683,7 +683,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 /* =====================================================================
    v3.1 — Paramètres compacts (accordéon), rangs
    ===================================================================== */
-html, body { overflow-x: hidden; max-width: 100%; }
+html, body { overflow-x: clip; max-width: 100%; }
 .main { overflow-x: clip; }
 .settings-page { display: grid; gap: 10px; }
 .acc { padding: 0; animation: none; }
@@ -765,3 +765,29 @@ html, body { overflow-x: hidden; max-width: 100%; }
 /* Case rangs repliable */
 .rank-acc > summary { padding: 16px 18px; }
 .rank-acc .acc-body { padding: 0 18px 18px; }
+
+/* =====================================================================
+   Thèmes illustrés : motif en fond, coloré par l'accent du thème
+   ===================================================================== */
+[data-decor]:not([data-decor=""]) body::before, .decor-thumb::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--accent); opacity: .13;
+  -webkit-mask-repeat: repeat; mask-repeat: repeat; -webkit-mask-size: 170px; mask-size: 170px;
+}
+[data-scheme="dark"][data-decor]:not([data-decor=""]) body::before { opacity: .09; }
+[data-decor="coeurs"] body::before, .decor-coeurs::after { -webkit-mask-image: url(../icons/decor/coeurs.svg); mask-image: url(../icons/decor/coeurs.svg); }
+[data-decor="lavande"] body::before, .decor-lavande::after { -webkit-mask-image: url(../icons/decor/lavande.svg); mask-image: url(../icons/decor/lavande.svg); }
+[data-decor="peches"] body::before, .decor-peches::after { -webkit-mask-image: url(../icons/decor/peches.svg); mask-image: url(../icons/decor/peches.svg); }
+[data-decor="sakura"] body::before, .decor-sakura::after { -webkit-mask-image: url(../icons/decor/sakura.svg); mask-image: url(../icons/decor/sakura.svg); }
+[data-decor="licorne"] body::before, .decor-licorne::after { -webkit-mask-image: url(../icons/decor/licorne.svg); mask-image: url(../icons/decor/licorne.svg); -webkit-mask-size: 210px; mask-size: 210px;
+  background: linear-gradient(135deg, #ff7eb6, #ffb86b 25%, #ffe66d 45%, #7ee8a2 62%, #6ec3ff 80%, #b28dff); opacity: .22; }
+[data-scheme="dark"][data-decor="licorne"] body::before { opacity: .16; }
+.decor-thumb { position: relative; overflow: hidden; isolation: isolate; }
+.decor-thumb::after { position: absolute; z-index: 0; opacity: .3; -webkit-mask-size: 80px; mask-size: 80px; }
+.decor-thumb > * { position: relative; z-index: 1; }
+.decor-licorne::after { background: linear-gradient(135deg, #ff7eb6, #ffe66d, #7ee8a2, #6ec3ff, #b28dff); }
+/* Le titre d'une section ouverte reste visible : on peut la fermer sans remonter */
+.acc[open] > summary { position: sticky; top: env(safe-area-inset-top); z-index: 6; background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
+[data-decor]:not([data-decor=""]) body::before { z-index: 0; opacity: .16; }
+[data-decor]:not([data-decor=""]) .shell, [data-decor]:not([data-decor=""]) .auth { position: relative; z-index: 1; }
+@media (min-width: 960px) { [data-decor]:not([data-decor=""]) .shell { position: static; } [data-decor]:not([data-decor=""]) .main { position: relative; z-index: 1; } [data-decor]:not([data-decor=""]) .nav { z-index: 2; } }

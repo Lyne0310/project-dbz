@@ -1,6 +1,6 @@
 // Logique des objectifs du jour — miroir exact des règles du serveur
 // (fonction SQL goal_active_on) pour l'affichage et les statistiques.
-import { addDays, isoDow, rangeDays } from './dates.js?v=312';
+import { addDays, isoDow, rangeDays } from './dates.js?v=320';
 
 export function isActiveOn(goal, day) {
   if (goal.kind === 'once') return goal.goal_date === day;

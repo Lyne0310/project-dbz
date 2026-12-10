@@ -1,12 +1,12 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
-import * as api from '../data/api.js?v=312';
-import { state, emit, today, subscribe } from '../core/store.js?v=312';
-import { icon } from '../core/icons.js?v=312';
-import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=312';
-import { THEMES, getTheme } from '../theme/themes.js?v=312';
-import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=312';
-import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=312';
-import { APP_VERSION } from '../config.js?v=312';
+import * as api from '../data/api.js?v=320';
+import { state, emit, today, subscribe } from '../core/store.js?v=320';
+import { icon } from '../core/icons.js?v=320';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=320';
+import { THEMES, getTheme } from '../theme/themes.js?v=320';
+import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=320';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=320';
+import { APP_VERSION } from '../config.js?v=320';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
@@ -197,7 +197,7 @@ function parseField(name, raw) {
 /* --------------------------- APPARENCE --------------------------- */
 function thumb(t) {
   const p = t[t.native];
-  return `<div class="theme-thumb" style="background:linear-gradient(160deg,${p.bg2},${p.bg})">
+  return `<div class="theme-thumb ${t.decor ? `decor-thumb decor-${t.decor}` : ''}" style="background:linear-gradient(160deg,${p.bg2},${p.bg});--accent:${p.accent}">
     <div class="tt-top"><div class="tt-line" style="width:46%;background:${p.text};opacity:.85"></div><div class="tt-dot" style="background:${p.accent}"></div></div>
     <div class="tt-card" style="background:${p.surface};border:1px solid ${p.border}">
       <div class="tt-line" style="width:70%;background:${p.text}"></div>

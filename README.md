@@ -59,7 +59,7 @@ Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
 ```bash
 tests/sql/run.sh                 # 70 vérifications : RLS, XP serveur, séances, anti-triche (Postgres local)
 node --test tests/unit/*.mjs     # dates, niveaux, thèmes, nutrition, entraînement, bibliothèque
-python3 tests/e2e/run_e2e.py     # 44 scénarios navigateur mobile + ordinateur
+python3 tests/e2e/run_e2e.py     # 45 scénarios navigateur mobile + ordinateur
 ```
 Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.
 
@@ -82,3 +82,7 @@ Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en
 
 ## Mise à jour du cache
 Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `?v=` à tous les imports), et mettre à jour `APP_VERSION` dans `js/config.js`.
+
+## Version 3.2
+- 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
+- Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.

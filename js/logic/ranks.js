@@ -1,7 +1,7 @@
 // Classement par exercice : 19 rangs, de Bronze 1 à Saiyan.
 // Seuil = référence Or 3 (homme 90 kg, 18–29 ans) × coef. poids × coef. sexe × coef. âge × multiplicateur du rang.
 // Les coefficients sont des paramètres de calibration du classement, pas des standards biologiques.
-import { e1rm, finishedSessions } from './training.js?v=312';
+import { e1rm, finishedSessions } from './training.js?v=320';
 
 export const RANKS = [
   ['Bronze 1', 'bronze', 0.30], ['Bronze 2', 'bronze', 0.3875], ['Bronze 3', 'bronze', 0.475],

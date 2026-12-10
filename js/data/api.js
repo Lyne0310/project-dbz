@@ -1,7 +1,7 @@
 // Couche d'accès aux données : TOUTES les lectures / écritures passent ici.
 // Les vues n'appellent jamais Supabase directement.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=312';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=320';
 
 export const isConfigured = cfgOk;
 

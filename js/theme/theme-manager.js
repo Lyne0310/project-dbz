@@ -1,4 +1,4 @@
-import { getTheme, DEFAULT_THEME, RANK_COLORS } from './themes.js?v=312';
+import { getTheme, DEFAULT_THEME, RANK_COLORS } from './themes.js?v=320';
 
 const LS_KEY = 'athletic.theme';
 const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -24,6 +24,7 @@ export function applyTheme(themeId, mode) {
   for (const [k, v] of Object.entries(RANK_COLORS)) root.style.setProperty(`--rank-${k}`, v);
   root.dataset.scheme = scheme;
   root.dataset.theme = theme.id;
+  root.dataset.decor = theme.decor || '';
   root.style.colorScheme = scheme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', p.bg);

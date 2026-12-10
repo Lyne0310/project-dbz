@@ -1,5 +1,5 @@
 // Petits utilitaires d'interface : échappement, toasts, fenêtres modales.
-import { icon } from './icons.js?v=312';
+import { icon } from './icons.js?v=320';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);

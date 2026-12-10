@@ -52,12 +52,27 @@ export async function loadCiqual() {
   return ciqual;
 }
 
-const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const norm = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const escRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Recherche locale, insensible aux accents ; priorité aux noms qui commencent par le mot cherché */
 export function searchLocal(list, query, limit = 30) {
-  const words = norm(query).split(/\s+/).filter(Boolean);
+  const words = norm(query).split(/[\s,]+/).filter(Boolean);
   if (!words.length || !list) return [];
-  return list.filter((f) => { const h = norm(`${f.name} ${f.brand || ''}`); return words.every((w) => h.includes(w)); })
-    .sort((a, b) => a.name.length - b.name.length).slice(0, limit);
+  const res = words.map((w) => new RegExp(`(^|[\\s,(/'-])${escRe(w)}`));
+  const scored = [];
+  for (const f of list) {
+    const name = norm(f.name);
+    const hay = `${name} ${norm(f.brand)}`;
+    if (!words.every((w) => hay.includes(w))) continue;
+    let score = 0;
+    if (words.every((w) => name.includes(w))) score += 3;
+    if (name.startsWith(words[0])) score += 4;
+    res.forEach((re) => { if (re.test(name)) score += 2; });
+    score -= name.length / 60;
+    scored.push([score, f]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).slice(0, limit).map((x) => x[1]);
 }
 
 export function gramsOf(entry) {

@@ -75,9 +75,12 @@ function paintRanks(host) {
   const disabled = all.find((x) => x.disabled);
   const list = all.filter((x) => !rankFamily || x.ex.family === rankFamily);
   const ranked = all.filter((x) => !x.disabled && x.rank);
+  let open = true;
+  try { open = localStorage.getItem('dbz.ranksOpen') !== '0'; } catch { /* ignore */ }
   host.innerHTML = `
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">${icon('trophy', 18)} Rangs par exercice</h2><span class="card-sub">${ranked.length}/25 classés</span></div>
+    <details class="card acc rank-acc" ${open ? 'open' : ''}>
+      <summary><span class="acc-ic">${icon('trophy', 18)}</span><span class="acc-text"><b>Rangs par exercice</b><small>${ranked.length}/25 classés${ranked.length ? ` · meilleur : ${esc(ranked.sort((a, b) => b.level - a.level)[0].rank.name)}` : ''}</small></span><span class="acc-chev">${icon('down', 18)}</span></summary>
+      <div class="acc-body">
       <div class="rank-ladder" aria-label="Les 19 rangs">${['bronze', 'argent', 'or', 'platine', 'diamant', 'mythique', 'saiyan'].map((t) => `<span class="rl tier-${t}" style="--rc:var(--rank-${t})">${t === 'saiyan' ? 'Saiyan' : t.charAt(0).toUpperCase() + t.slice(1)}</span>`).join('')}</div>
       ${disabled ? `<div class="inline-empty" style="margin:10px 0">${icon('info', 15)}<span>${esc(disabled.reason)} <a href="#/parametres">Paramètres</a></span></div>` : `
       <div class="chips-scroll" style="margin:12px 0 10px">
@@ -94,7 +97,9 @@ function paintRanks(host) {
           </div>
         </li>`).join('')}</ul>
       <p class="muted small" style="margin:10px 2px 0">Calcul sur votre meilleur 1RM estimé (séries réussies de 1 à 12 rép.), selon votre poids, votre sexe et votre âge. Un rang obtenu reste acquis.</p>`}
-    </div>`;
+      </div>
+    </details>`;
+  host.querySelector('details').addEventListener('toggle', (e) => { try { localStorage.setItem('dbz.ranksOpen', e.target.open ? '1' : '0'); } catch { /* ignore */ } });
   host.querySelectorAll('[data-fam]').forEach((b) => b.addEventListener('click', () => { rankFamily = b.dataset.fam; paintRanks(host); }));
   host.querySelectorAll('[data-rank]').forEach((li) => {
     const open = () => rankDetail(all.find((x) => x.ex.id === li.dataset.rank));

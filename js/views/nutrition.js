@@ -131,7 +131,7 @@ function foodRowHTML(f, i) {
   return `<li class="ex-row" data-pick="${i}">
     <div class="ex-thumb sm">${f.image ? `<img src="${esc(f.image)}" alt="" loading="lazy" onerror="this.remove()">` : icon('nutrition', 16)}</div>
     <div class="ex-info"><div class="ex-name">${esc(f.name)}</div>
-      <div class="ex-meta">${f.brand ? `${esc(f.brand)} · ` : ''}${Math.round(f.kcal_100)} kcal · P ${f.protein_100} · G ${f.carbs_100} · L ${f.fat_100} <span class="faint">/ 100 g</span></div></div>
+      <div class="ex-meta">${f.source === 'ciqual' ? `<span class="src-tag">CIQUAL</span> ` : f.source === 'custom' ? '<span class="src-tag">Perso</span> ' : ''}${f.brand ? `${esc(f.brand)} · ` : ''}${Math.round(f.kcal_100)} kcal · P ${f.protein_100} · G ${f.carbs_100} · L ${f.fat_100} <span class="faint">/ 100 g</span></div></div>
     <span class="ex-go">${icon('plus', 18)}</span></li>`;
 }
 
@@ -172,7 +172,7 @@ async function addFoodFlow(meal, body) {
         if (mode === 'search') {
           pane.innerHTML = `
             <label class="search-field">${icon('search', 18)}<input type="search" data-q placeholder="Poulet, riz cuit, skyr, marque…" autocomplete="off" enterkeyhint="search"></label>
-            <p class="muted small" style="margin:8px 2px 0">Base Open Food Facts (produits et marques)${state.ciqualLoaded ? ' + CIQUAL (ANSES)' : ''}. Valeurs pour 100 g.</p>
+            <p class="muted small" style="margin:8px 2px 0">3 484 aliments CIQUAL (Anses 2025) + produits de marque Open Food Facts. Valeurs pour 100 g.</p>
             <div data-res class="ex-results">${list(recentFoods(), 'Tapez au moins 3 lettres pour rechercher.')}</div>`;
           if (recentFoods().length) pane.querySelector('[data-res]').insertAdjacentHTML('afterbegin', '<div class="section-title" style="margin:12px 2px 6px">Récemment utilisés</div>');
           bindPick();
@@ -181,8 +181,9 @@ async function addFoodFlow(meal, body) {
           q.addEventListener('input', () => {
             clearTimeout(timer);
             const v = q.value.trim();
-            if (v.length < 3) return;
-            timer = setTimeout(() => runSearch(v), 650);
+            if (v.length < 2) return;
+            showLocal(v);                                   // instantané : aliments CIQUAL + perso
+            if (v.length >= 3) timer = setTimeout(() => runSearch(v), 900); // puis les marques
           });
           q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); if (q.value.trim().length >= 2) runSearch(q.value.trim()); } });
         } else if (mode === 'mine') {
@@ -194,20 +195,31 @@ async function addFoodFlow(meal, body) {
           bindCustomForm(pane, (food) => close(food));
         }
       };
+      const localFor = async (v) => [
+        ...searchLocal(state.customFoods.map((f) => ({ ...f, source: 'custom', source_id: f.id })), v, 10),
+        ...searchLocal(await loadCiqual(), v, 25),
+      ];
+      const showLocal = async (v) => {
+        const res = pane.querySelector('[data-res]');
+        if (!res) return;
+        const loc = await localFor(v);
+        if (pane.querySelector('[data-q]')?.value.trim() !== v) return;
+        res.innerHTML = list(loc, 'Aucun aliment de base trouvé — recherche dans les marques…');
+        if (v.length >= 3) res.insertAdjacentHTML('beforeend', '<p class="muted small center" data-off-wait><span class="spinner" style="display:inline-block;vertical-align:-3px"></span> Recherche des produits de marque…</p>');
+        bindPick();
+      };
       const runSearch = async (v) => {
         const res = pane.querySelector('[data-res]');
         if (!res) return;
-        res.innerHTML = '<div class="empty"><span class="spinner"></span></div>';
         ctrl?.abort(); ctrl = new AbortController();
-        const local = searchLocal(await loadCiqual(), v, 15);
-        state.ciqualLoaded = !!(await loadCiqual());
-        const mine = searchLocal(state.customFoods.map((f) => ({ ...f, source: 'custom', source_id: f.id })), v, 10);
+        const loc = await localFor(v);
         let off = [];
         let err = null;
         try { off = await searchOFF(v, { signal: ctrl.signal }); } catch (e) { if (e.name === 'AbortError') return; err = e; }
         if (!res.isConnected) return;
-        res.innerHTML = list([...mine, ...local, ...off], err ? esc(errorMessage(err)) : 'Aucun résultat. Essayez un autre mot, ou créez l’aliment.');
-        if (err && (mine.length || local.length)) res.insertAdjacentHTML('beforeend', `<p class="muted small">${esc(errorMessage(err))}</p>`);
+        if (pane.querySelector('[data-q]')?.value.trim() !== v) return;
+        res.innerHTML = list([...loc, ...off], err ? esc(errorMessage(err)) : 'Aucun résultat. Essayez un autre mot, ou créez l’aliment.');
+        if (err && loc.length) res.insertAdjacentHTML('beforeend', `<p class="muted small">Marques indisponibles : ${esc(errorMessage(err))}</p>`);
         bindPick();
       };
       form.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; paintPane(); }));

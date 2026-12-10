@@ -756,3 +756,12 @@ html, body { overflow-x: hidden; max-width: 100%; }
 .emblem b { transform: none; }
 .emblem.tier-saiyan { box-shadow: none; filter: drop-shadow(0 0 8px #ffb21e); }
 .emblem.none { clip-path: none; }
+.src-tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
+/* Paramètres › Compte : rien ne dépasse */
+.row-setting { flex-wrap: wrap; }
+.row-setting .rs-text { min-width: 0; flex: 1 1 180px; }
+.row-setting .rs-desc { overflow-wrap: anywhere; }
+.row-setting > .btn { flex-shrink: 0; max-width: 100%; white-space: normal; }
+/* Case rangs repliable */
+.rank-acc > summary { padding: 16px 18px; }
+.rank-acc .acc-body { padding: 0 18px 18px; }

@@ -59,7 +59,7 @@ Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
 ```bash
 tests/sql/run.sh                 # 70 vérifications : RLS, XP serveur, séances, anti-triche (Postgres local)
 node --test tests/unit/*.mjs     # dates, niveaux, thèmes, nutrition, entraînement, bibliothèque
-python3 tests/e2e/run_e2e.py     # 41 scénarios navigateur mobile + ordinateur
+python3 tests/e2e/run_e2e.py     # 44 scénarios navigateur mobile + ordinateur
 ```
 Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.
 
@@ -72,7 +72,7 @@ Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en
 
 ## Version 3 — livraison 1 (déc. 2026)
 - **Nutrition** : journal par repas (recherche Open Food Facts, aliments personnalisés, g / ml / unités), jauges consommé / objectif / reste avec marqueur et alerte de dépassement ; objectif recomposition ; coefficient d'activité = activité hors sport + séances par semaine ; objectif calorique manuel ; pas de déficit pour les mineurs.
-  Base CIQUAL : déposer un fichier `data/ciqual.json` (liste d'objets `{source:'ciqual', source_id, name, kcal_100, protein_100, carbs_100, fat_100, fiber_100}`) pour l'activer.
+  Base CIQUAL : `data/ciqual.json` — 3 484 aliments, Anses 2025, Table de composition nutritionnelle des aliments Ciqual (Licence Ouverte), via la conversion de github.com/LaurentPortefaix/waistline-ciqual. Poids moyens par unité (œuf, fruit, tranche…) indicatifs et modifiables.
 - **Entraînement** : photos départ / fin dans les séances, photo personnelle pour les exercices sans illustration, 382 exercices en français, tempo, RPE / tempo affichables par exercice, chrono (pause, ±1 / ±5 min), ordre des séances et des exercices modifiable, raccourci « séance en cours ».
 
 ## Version 3.1 (déc. 2026)

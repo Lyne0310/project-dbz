@@ -13,7 +13,7 @@ const fresh = () => ({
     is_public: false, share_level: false, share_ranks: false, share_records: false, share_stats: false, share_progress: false,
     share_photos: false, share_measurements: false, share_nutrition: false, share_age: false, share_height: false, share_weight: false,
   },
-  checks: [], xp: [], badges: [], water: [], templates: [], tplEx: [], sessions: [], sets: [], body: [],
+  checks: [], xp: [], badges: [], water: [], templates: [], tplEx: [], sessions: [], sets: [], body: [], food: [], customFoods: [], photos: [],
   defs: [
     { code: 'first_goal', name: 'Premier pas', description: 'Valider un premier objectif du jour.', category: 'objectifs', xp: 10 },
     { code: 'perfect_day', name: 'Journée parfaite', description: 'Terminer tous les objectifs d’une journée.', category: 'objectifs', xp: 20 },
@@ -94,13 +94,13 @@ export async function deleteWater(id) { const w = db.water.find((x) => x.id === 
 
 /* ----- Modèles ----- */
 export async function fetchTemplates() {
-  return delay(db.templates.map((t) => ({ ...t, exercises: db.tplEx.filter((e) => e.template_id === t.id).sort((a, b) => a.position - b.position) })));
+  return delay([...db.templates].sort((a, b) => a.position - b.position).map((t) => ({ ...t, exercises: db.tplEx.filter((e) => e.template_id === t.id).sort((a, b) => a.position - b.position) })));
 }
 export async function saveTemplate({ id, name, notes = null, position = 0 }, exercises) {
   let t = id && db.templates.find((x) => x.id === id);
   if (t) Object.assign(t, { name, notes }); else { t = { id: uid(), name, notes, position, created_at: now() }; db.templates.push(t); }
   db.tplEx = db.tplEx.filter((e) => e.template_id !== t.id).concat(exercises.map((e, i) => ({
-    id: uid(), template_id: t.id, exercise_id: e.exercise_id, exercise_name: e.exercise_name, position: i + 1, target_sets: e.target_sets || null, target_reps: e.target_reps || null })));
+    id: uid(), template_id: t.id, exercise_id: e.exercise_id, exercise_name: e.exercise_name, position: i + 1, target_sets: e.target_sets || null, target_reps: e.target_reps || null, show_rpe: e.show_rpe !== false, show_tempo: !!e.show_tempo })));
   await delay(); return t.id;
 }
 export async function deleteTemplate(id) { db.templates = db.templates.filter((t) => t.id !== id); db.tplEx = db.tplEx.filter((e) => e.template_id !== id); return delay(); }
@@ -109,10 +109,10 @@ export async function deleteTemplate(id) { db.templates = db.templates.filter((t
 export async function fetchSessions() { return delay([...db.sessions].sort((a, b) => b.started_at.localeCompare(a.started_at))); }
 export async function fetchSets() { return delay(db.sets); }
 export async function startSession(name, template_id = null) {
-  const s = { id: uid(), name, template_id, started_at: now(), finished_at: null, notes: null }; db.sessions.push(s); return delay(s);
+  const s = { id: uid(), name, template_id, started_at: now(), finished_at: null, notes: null, paused_at: null, paused_ms: 0, time_offset_s: 0 }; db.sessions.push(s); return delay(s);
 }
-export async function updateSession(id, patch) { const s = db.sessions.find((x) => x.id === id); Object.assign(s, { name: patch.name ?? s.name }); return delay(s); }
-const SET_DEF = { weight_kg: null, reps: null, duration_s: null, distance_m: null, rpe: null, set_type: 'normale', done: false };
+export async function updateSession(id, patch) { const s = db.sessions.find((x) => x.id === id); const { started_at, finished_at, ...ok } = patch; Object.assign(s, ok); return delay(s); }
+const SET_DEF = { weight_kg: null, reps: null, duration_s: null, distance_m: null, rpe: null, tempo: null, set_type: 'normale', done: false };
 export async function insertSet(row) {
   if (row.rpe !== null && row.rpe !== undefined && (row.rpe < 1 || row.rpe > 10)) throw new Error('RPE invalide');
   const r = { ...SET_DEF, ...row, id: uid(), created_at: now() }; db.sets.push(r); return delay(r);
@@ -126,6 +126,7 @@ export async function deleteSet(id) { db.sets = db.sets.filter((x) => x.id !== i
 export async function finishSession(id) {
   const s = db.sessions.find((x) => x.id === id);
   if (!db.sets.some((x) => x.session_id === id && x.done)) throw new Error('Validez au moins une série avant de terminer la séance');
+  if (s.paused_at) throw new Error('séance en pause');
   if (!s.finished_at) s.finished_at = now();
   const g = todayIn(db.profile.timezone, new Date(s.started_at)) === today() ? setCheck('session', true) : false;
   return delay({ xp_gained: g ? 30 : 0 });
@@ -150,3 +151,23 @@ export async function deleteBodyMetric(id) { db.body = db.body.filter((x) => x.i
 /* ----- Compte ----- */
 export async function exportAllData() { return delay({ profile: db.profile, sessions: db.sessions }); }
 export async function deleteAccount() { Object.assign(db, fresh()); await signOut(); }
+
+/* ----- Journal alimentaire ----- */
+const MEALS = ['petit_dejeuner', 'dejeuner', 'diner', 'collation'];
+function checkFood(r) {
+  if (!MEALS.includes(r.meal)) throw new Error('repas invalide');
+  if (!(r.quantity > 0)) throw new Error('quantité invalide');
+  if (r.unit === 'unite' && !r.unit_grams) throw new Error('poids unité manquant');
+}
+export async function fetchFoodLogs(day) { return delay(db.food.filter((f) => f.day === day)); }
+export async function fetchRecentFoods() { return delay([...db.food].reverse().slice(0, 200)); }
+export async function addFoodLog(row) { checkFood(row); const r = { ...row, id: uid(), created_at: now() }; db.food.push(r); return delay(r); }
+export async function updateFoodLog(id, patch) { const r = db.food.find((f) => f.id === id); const n = { ...r, ...patch }; checkFood(n); Object.assign(r, patch); return delay(r); }
+export async function deleteFoodLog(id) { db.food = db.food.filter((f) => f.id !== id); return delay(); }
+export async function fetchCustomFoods() { return delay(db.customFoods); }
+export async function createCustomFood(row) { const r = { ...row, id: uid() }; db.customFoods.push(r); return delay(r); }
+export async function deleteCustomFood(id) { db.customFoods = db.customFoods.filter((f) => f.id !== id); return delay(); }
+export async function fetchExercisePhotos() { return delay(db.photos); }
+export async function saveExercisePhoto(exercise_id, image_data) { db.photos = db.photos.filter((p) => p.exercise_id !== exercise_id).concat([{ exercise_id, image_data }]); return delay({ exercise_id }); }
+export async function deleteExercisePhoto(exercise_id) { db.photos = db.photos.filter((p) => p.exercise_id !== exercise_id); return delay(); }
+export async function reorderTemplates(ids) { ids.forEach((id, i) => { const t = db.templates.find((x) => x.id === id); if (t) t.position = i + 1; }); db.templates.sort((a, b) => a.position - b.position); return delay(); }

@@ -4,13 +4,18 @@ import { state, subscribe, tz, reloadTraining, reloadGamification } from '../cor
 import { icon } from '../core/icons.js';
 import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js';
 import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js';
-import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES } from '../logic/training.js';
+import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js';
 import { formatShort } from '../logic/dates.js';
 import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js';
 
+const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };
 let tab = 'seances';
 let showLive = false;
+let reorderTpl = false;
+
+/** Ouvre directement la séance en cours (raccourci en bas de l'écran) */
+export function requestLive() { showLive = true; }
 const libFilters = { query: '', sport: '', muscle: '', includeEnglish: false, list: [] };
 
 const activeSession = () => state.sessions.find((s) => !s.finished_at) || null;
@@ -22,7 +27,7 @@ export function render(view) {
     if (disposed) return;
     clearInterval(timer);
     const live = activeSession();
-    if (showLive && live) { paintLive(view, live); timer = setInterval(() => updateElapsed(view, live), 30000); }
+    if (showLive && live) { paintLive(view, live); timer = setInterval(() => updateElapsed(view), 1000); }
     else { showLive = false; paintList(view); }
   };
   view.innerHTML = `<div class="skeleton" style="height:200px"></div>`;
@@ -70,6 +75,7 @@ function paintTemplates(body, view) {
     <div class="btn-row">
       <button class="btn btn-primary" data-new>${icon('plus', 18)} Créer une séance</button>
       <button class="btn btn-ghost" data-free>${icon('bolt', 17)} Séance libre</button>
+      ${tpls.length > 1 ? `<button class="btn btn-ghost" data-reorder aria-pressed="${reorderTpl}">${icon(reorderTpl ? 'check' : 'sort', 17)} ${reorderTpl ? 'Terminé' : 'Réorganiser'}</button>` : ''}
     </div>
     ${tpls.length ? `<div class="tpl-grid">${tpls.map((t) => {
       const last = lastDoneDate(t.id);
@@ -78,7 +84,10 @@ function paintTemplates(body, view) {
         <div class="tpl-head">
           <div style="min-width:0"><h3 class="tpl-name">${esc(t.name)}</h3>
           <div class="muted small">${t.exercises.length} exercice${t.exercises.length > 1 ? 's' : ''}${last ? ` · dernière fois ${esc(last)}` : ''}</div></div>
-          <button class="icon-btn" data-menu="${t.id}" aria-label="Options">${icon('more', 18)}</button>
+          ${reorderTpl ? `<div class="ex-card-tools">
+            <button class="icon-btn" data-tpl-move="${t.id}" data-dir="-1" aria-label="Monter" ${tpls.indexOf(t) === 0 ? 'disabled' : ''}>${icon('up', 17)}</button>
+            <button class="icon-btn" data-tpl-move="${t.id}" data-dir="1" aria-label="Descendre" ${tpls.indexOf(t) === tpls.length - 1 ? 'disabled' : ''}>${icon('down', 17)}</button></div>`
+          : `<button class="icon-btn" data-menu="${t.id}" aria-label="Options">${icon('more', 18)}</button>`}
         </div>
         <div class="tpl-ex">${t.exercises.slice(0, 6).map((e) => `<span class="tag">${esc(e.exercise_name)}</span>`).join('')}${t.exercises.length > 6 ? `<span class="tag">+${t.exercises.length - 6}</span>` : ''}</div>
         <button class="btn btn-primary btn-block" data-start="${t.id}">${icon('bolt', 17)} Lancer la séance</button>
@@ -90,6 +99,17 @@ function paintTemplates(body, view) {
       </div></div>`}`;
 
   body.querySelector('[data-new]').addEventListener('click', () => editTemplate(null));
+  body.querySelector('[data-reorder]')?.addEventListener('click', () => { reorderTpl = !reorderTpl; paintTemplates(body, view); });
+  body.querySelectorAll('[data-tpl-move]').forEach((b) => b.addEventListener('click', async () => {
+    const ids = state.templates.map((t) => t.id);
+    const i = ids.indexOf(b.dataset.tplMove), j = i + Number(b.dataset.dir);
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const prev = state.templates;
+    state.templates = ids.map((id, k) => ({ ...prev.find((t) => t.id === id), position: k + 1 }));
+    paintTemplates(body, view);
+    try { await api.reorderTemplates(ids); } catch (e) { state.templates = prev; paintTemplates(body, view); toast(errorMessage(e), 'error'); }
+  }));
   body.querySelector('[data-free]').addEventListener('click', () => start(view, null));
   body.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => start(view, state.templates.find((t) => t.id === b.dataset.start))));
   body.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', () => templateMenu(state.templates.find((t) => t.id === b.dataset.menu))));
@@ -135,6 +155,8 @@ function editTemplate(t) {
         <div class="tpl-targets">
           <label>Séries <input type="number" inputmode="numeric" min="1" max="30" data-sets value="${e.target_sets || ''}" placeholder="3"></label>
           <label>Rép. <input type="text" maxlength="20" data-reps value="${esc(e.target_reps || '')}" placeholder="8-12"></label>
+          <label class="check-inline"><input type="checkbox" data-show-rpe ${e.show_rpe !== false ? 'checked' : ''}> RPE</label>
+          <label class="check-inline"><input type="checkbox" data-show-tempo ${e.show_tempo ? 'checked' : ''}> Tempo</label>
         </div>
       </div>
       <div class="tpl-item-actions">
@@ -177,6 +199,8 @@ function editTemplate(t) {
           const i = Number(li.dataset.i);
           li.querySelector('[data-sets]').addEventListener('input', (e) => { const n = parseInt(e.target.value, 10); items[i].target_sets = n >= 1 && n <= 30 ? n : null; });
           li.querySelector('[data-reps]').addEventListener('input', (e) => { items[i].target_reps = e.target.value.trim() || null; });
+          li.querySelector('[data-show-rpe]').addEventListener('change', (e) => { items[i].show_rpe = e.target.checked; });
+          li.querySelector('[data-show-tempo]').addEventListener('change', (e) => { items[i].show_tempo = e.target.checked; });
           li.querySelector('[data-up]').addEventListener('click', () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; paint(); });
           li.querySelector('[data-down]').addEventListener('click', () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; paint(); });
           li.querySelector('[data-rm]').addEventListener('click', () => { items.splice(i, 1); paint(); });
@@ -185,7 +209,7 @@ function editTemplate(t) {
       form.querySelector('[data-add]').addEventListener('click', async () => {
         const picked = await pickExercises();
         if (picked) {
-          items = items.concat(picked.map((e) => ({ exercise_id: e.id, exercise_name: e.name, target_sets: e.metric?.includes('time') && !e.metric.includes('reps') ? 1 : 3, target_reps: null })));
+          items = items.concat(picked.map((e) => ({ exercise_id: e.id, exercise_name: e.name, target_sets: e.metric?.includes('time') && !e.metric.includes('reps') ? 1 : 3, target_reps: null, show_rpe: true, show_tempo: false })));
           paint();
         }
       });
@@ -199,10 +223,14 @@ async function paintLibrary(body) {
   libFilters.list = await loadLibrary();
   body.innerHTML = `<div class="card">${filtersHTML(libFilters)}<div data-results class="ex-results"></div></div>`;
   const box = body.querySelector('[data-results]');
-  bindFilters(body, libFilters, (res) => {
+  const paintRes = (res) => {
     box.innerHTML = resultsHTML(res);
-    box.querySelectorAll('[data-ex]').forEach((li) => li.addEventListener('click', () => showExerciseDetail(getExercise(li.dataset.ex))));
-  });
+    box.querySelectorAll('[data-ex]').forEach((li) => li.addEventListener('click', async () => {
+      await showExerciseDetail(getExercise(li.dataset.ex));
+      if (box.isConnected) paintRes(res); // photo personnelle éventuellement ajoutée
+    }));
+  };
+  bindFilters(body, libFilters, paintRes);
 }
 
 /* ========================== SÉANCE EN DIRECT ========================== */
@@ -226,6 +254,7 @@ async function start(view, tpl) {
     await api.insertSets(rows);
     showLive = true;
     await reloadTraining();
+    window.dispatchEvent(new Event('dbz:live'));
   } catch (e) { toast(errorMessage(e), 'error'); }
 }
 
@@ -233,17 +262,70 @@ function newSetRow(sessionId, exId, exName, exOrder, setOrder, prev) {
   return {
     session_id: sessionId, exercise_id: exId, exercise_name: exName, exercise_order: exOrder, set_order: setOrder,
     weight_kg: prev?.weight_kg ?? null, reps: prev?.reps ?? null, duration_s: prev?.duration_s ?? null, distance_m: prev?.distance_m ?? null,
-    rpe: null, set_type: 'normale', done: false,
+    rpe: null, tempo: prev?.tempo ?? null, set_type: 'normale', done: false,
   };
 }
 
-function elapsed(live) {
-  const min = Math.max(0, Math.round((Date.now() - new Date(live.started_at)) / 60000));
-  return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
-}
-function updateElapsed(view, live) {
+const liveNow = () => activeSession();
+function updateElapsed(view) {
+  const live = liveNow();
   const el = view.querySelector('[data-elapsed]');
-  if (el) el.textContent = elapsed(live);
+  if (el && live) el.textContent = fmtClock(activeSeconds(live));
+}
+
+async function patchSession(view, patch) {
+  const live = liveNow();
+  if (!live) return;
+  const prev = { ...live };
+  Object.assign(live, patch);
+  paintTimer(view);
+  try { Object.assign(live, await api.updateSession(live.id, patch)); }
+  catch (e) { Object.assign(live, prev); paintTimer(view); toast(errorMessage(e), 'error'); }
+}
+
+function timerHTML(live) {
+  const paused = !!live.paused_at;
+  return `<div class="timer ${paused ? 'paused' : ''}">
+      <span class="timer-clock" data-elapsed>${fmtClock(activeSeconds(live))}</span>
+      <div class="timer-btns">
+        <button type="button" class="icon-btn bordered" data-shift="-300" aria-label="Reculer de 5 minutes">−5</button>
+        <button type="button" class="icon-btn bordered" data-shift="-60" aria-label="Reculer d’1 minute">−1</button>
+        <button type="button" class="btn ${paused ? 'btn-primary' : 'btn-ghost'} btn-sm" data-pause>${paused ? '▶ Reprendre' : '❚❚ Pause'}</button>
+        <button type="button" class="icon-btn bordered" data-shift="60" aria-label="Avancer d’1 minute">+1</button>
+        <button type="button" class="icon-btn bordered" data-shift="300" aria-label="Avancer de 5 minutes">+5</button>
+      </div>
+      ${paused ? '<div class="timer-note">Chrono en pause</div>' : ''}
+    </div>`;
+}
+
+function paintTimer(view) {
+  const live = liveNow();
+  const host = view.querySelector('[data-timer]');
+  if (!host || !live) return;
+  host.innerHTML = timerHTML(live);
+  host.querySelector('[data-pause]').addEventListener('click', () => {
+    const l = liveNow();
+    if (l.paused_at) patchSession(view, { paused_ms: (Number(l.paused_ms) || 0) + Math.max(0, Date.now() - new Date(l.paused_at)), paused_at: null });
+    else patchSession(view, { paused_at: new Date().toISOString() });
+  });
+  host.querySelectorAll('[data-shift]').forEach((b) => b.addEventListener('click', () => {
+    const l = liveNow();
+    const d = Number(b.dataset.shift);
+    const cur = activeSeconds(l);
+    const delta = cur + d < 0 ? -cur : d;
+    patchSession(view, { time_offset_s: Math.max(-86400, Math.min(86400, (Number(l.time_offset_s) || 0) + delta)) });
+  }));
+}
+
+/* Colonnes RPE / tempo : réglage du modèle, sinon préférence locale */
+function columnPrefs(live, exId) {
+  const key = `dbz.cols.${live.id}.${exId}`;
+  try { const v = JSON.parse(localStorage.getItem(key) || 'null'); if (v) return v; } catch { /* ignore */ }
+  const te = state.templates.find((t) => t.id === live.template_id)?.exercises.find((e) => e.exercise_id === exId);
+  return { rpe: te ? te.show_rpe !== false : true, tempo: te ? !!te.show_tempo : false };
+}
+function setColumnPrefs(live, exId, v) {
+  try { localStorage.setItem(`dbz.cols.${live.id}.${exId}`, JSON.stringify(v)); } catch { /* ignore */ }
 }
 
 const parseTime = (v) => {
@@ -281,11 +363,12 @@ function paintLive(view, live) {
       <div style="min-width:0">
         <button class="link-btn" data-back>${icon('left', 16, 'inline-ic')} Mes séances</button>
         <h1 class="page-title" style="overflow-wrap:anywhere">${esc(live.name)}</h1>
-        <div class="muted small">${icon('clock', 14, 'inline-ic')} <span data-elapsed>${elapsed(live)}</span> · <span data-done-count>${doneCount}</span> série${doneCount > 1 ? 's' : ''} validée${doneCount > 1 ? 's' : ''}</div>
+        <div class="muted small"><span data-done-count>${doneCount}</span> série${doneCount > 1 ? 's' : ''} validée${doneCount > 1 ? 's' : ''}</div>
       </div>
     </header>
+    <div class="card timer-card" data-timer></div>
     <div class="stack" data-exs>
-      ${gs.length ? gs.map((g) => exerciseCardHTML(live, g)).join('') : `<div class="card"><div class="empty"><div class="empty-ic">${icon('dumbbell', 22)}</div><strong>Séance vide</strong><p>Ajoutez un premier exercice pour commencer.</p></div></div>`}
+      ${gs.length ? gs.map((g, i) => exerciseCardHTML(live, g, i, gs.length)).join('') : `<div class="card"><div class="empty"><div class="empty-ic">${icon('dumbbell', 22)}</div><strong>Séance vide</strong><p>Ajoutez un premier exercice pour commencer.</p></div></div>`}
     </div>
     <div class="live-actions">
       <button class="btn btn-accent btn-block" data-add-ex>${icon('plus', 17)} Ajouter un exercice</button>
@@ -293,25 +376,44 @@ function paintLive(view, live) {
       <button class="btn btn-danger-ghost btn-block" data-abandon>${icon('trash', 16)} Abandonner la séance</button>
     </div>`;
 
-  view.querySelector('[data-back]').addEventListener('click', () => { showLive = false; paintList(view); });
+  view.querySelector('[data-back]').addEventListener('click', () => { showLive = false; paintList(view); window.dispatchEvent(new Event('dbz:live')); });
+  paintTimer(view);
   view.querySelector('[data-add-ex]').addEventListener('click', () => addExercises(live));
   view.querySelector('[data-finish]').addEventListener('click', () => finish(view, live));
   view.querySelector('[data-abandon]').addEventListener('click', () => abandon(view, live));
   bindLive(view, live);
 }
 
-function exerciseCardHTML(live, g) {
+function gridCols(metric, cols) {
+  return `16px repeat(${metric.length}, minmax(0, 1fr))${cols.rpe ? ' 44px' : ''} 64px 34px 22px`;
+}
+
+function exerciseCardHTML(live, g, idx, count) {
   const ex = getExercise(g.id);
   const metric = metricOf(ex);
-  const img = imageUrl(ex);
+  const img0 = imageUrl(ex, 0), img1 = imageUrl(ex, 1);
+  const cols = columnPrefs(live, g.id);
+  const tpl = gridCols(metric, cols);
   const last = lastPerformance(g.id, state.sessions, state.sets, live.id);
   return `
     <div class="card ex-card" data-group="${g.order}">
       <div class="ex-card-head">
-        <button type="button" class="ex-thumb" data-detail="${esc(g.id)}" aria-label="Voir la fiche">${img ? `<img src="${img}" alt="" loading="lazy" onerror="this.remove()">` : icon('dumbbell', 18)}</button>
         <div style="min-width:0;flex:1"><h3 class="ex-name big">${esc(g.name)}</h3>
           ${metric.includes('reps') && metric[0] === 'reps' ? '<div class="muted small">Poids : lest éventuel (facultatif)</div>' : ''}</div>
-        <button type="button" class="icon-btn" data-rm-ex="${g.order}" aria-label="Retirer l’exercice">${icon('trash', 17)}</button>
+        <div class="ex-card-tools">
+          <button type="button" class="icon-btn" data-move-ex="${g.order}" data-dir="-1" aria-label="Monter l’exercice" ${idx === 0 ? 'disabled' : ''}>${icon('up', 17)}</button>
+          <button type="button" class="icon-btn" data-move-ex="${g.order}" data-dir="1" aria-label="Descendre l’exercice" ${idx === count - 1 ? 'disabled' : ''}>${icon('down', 17)}</button>
+          <button type="button" class="icon-btn" data-rm-ex="${g.order}" aria-label="Retirer l’exercice">${icon('trash', 17)}</button>
+        </div>
+      </div>
+      <button type="button" class="ex-illus ${img0 ? '' : 'none'}" data-detail="${esc(g.id)}" aria-label="Voir la fiche de l’exercice">
+        ${img0 ? `<figure><img src="${img0}" alt="Position de départ" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${img1 ? 'Départ' : 'Ma photo'}</figcaption></figure>` : ''}
+        ${img1 ? `<figure><img src="${img1}" alt="Position finale" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>Fin</figcaption></figure>` : ''}
+        ${img0 ? '' : `<span class="ex-illus-empty">${icon('plus', 16)} Pas d’illustration : touchez pour ajouter votre photo</span>`}
+      </button>
+      <div class="col-toggles">
+        <button type="button" class="chip ${cols.rpe ? 'on' : ''}" data-col="rpe" data-ex-id="${esc(g.id)}">RPE</button>
+        <button type="button" class="chip ${cols.tempo ? 'on' : ''}" data-col="tempo" data-ex-id="${esc(g.id)}">Tempo</button>
       </div>
       <div class="last-perf">
         ${last ? `<div class="lp-title">${icon('clock', 13, 'inline-ic')} Dernière séance · ${esc(formatShort(sessionDay(last.session, tz())))}</div>
@@ -319,17 +421,19 @@ function exerciseCardHTML(live, g) {
         : `<div class="lp-title">${icon('info', 13, 'inline-ic')} Première fois sur cet exercice</div>`}
       </div>
       <div class="set-table">
-        <div class="set-row set-header" style="--cols:${metric.length}"><span>#</span>${metric.map((k) => `<span>${METRIC_FIELDS[k].label === 'sec' ? 'durée' : METRIC_FIELDS[k].label}</span>`).join('')}<span>RPE</span><span>Type</span><span></span><span></span></div>
+        <div class="set-row set-header" style="grid-template-columns:${tpl}"><span>#</span>${metric.map((k) => `<span>${METRIC_FIELDS[k].label === 'sec' ? 'durée' : METRIC_FIELDS[k].label}</span>`).join('')}${cols.rpe ? '<span>RPE</span>' : ''}<span>Type</span><span></span><span></span></div>
         ${g.sets.map((x, i) => `
-          <div class="set-row ${x.done ? 'done' : ''} type-${x.set_type}" data-set="${x.id}" style="--cols:${metric.length}">
+          <div class="set-row ${x.done ? 'done' : ''} type-${x.set_type}" data-set="${x.id}" style="grid-template-columns:${tpl}">
             <span class="set-n">${i + 1}</span>
             ${metric.map((k) => fieldInput(x, k)).join('')}
-            <input class="set-in rpe" data-f="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" value="${x.rpe ?? ''}" placeholder="—" aria-label="RPE (facultatif)">
+            ${cols.rpe ? `<input class="set-in rpe" data-f="rpe" type="number" inputmode="decimal" step="0.5" min="1" max="10" value="${x.rpe ?? ''}" placeholder="—" aria-label="RPE (facultatif)">` : ''}
+
             <select class="set-type" data-f="set_type" aria-label="Type de série">
               ${Object.entries(SET_TYPES).map(([k]) => `<option value="${k}" ${x.set_type === k ? 'selected' : ''}>${TYPE_SHORT[k]}</option>`).join('')}
             </select>
             <button type="button" class="set-done" data-done aria-pressed="${x.done}" aria-label="${x.done ? 'Série validée' : 'Valider la série'}">${icon('check', 16)}</button>
             <button type="button" class="set-del" data-del aria-label="Supprimer la série">${icon('x', 14)}</button>
+            ${cols.tempo ? `<label class="tempo-line"><span>Tempo</span><input class="set-in tempo" data-f="tempo" inputmode="numeric" maxlength="11" value="${esc(x.tempo ?? '')}" placeholder="3-1-1-0" aria-label="Tempo (ex. 3-1-1-0)"></label>` : ''}
           </div>`).join('')}
       </div>
       <button type="button" class="btn btn-ghost btn-sm" data-add-set="${g.order}">${icon('plus', 15)} Ajouter une série</button>
@@ -339,7 +443,28 @@ function exerciseCardHTML(live, g) {
 const saveTimers = new Map();
 
 function bindLive(view, live) {
-  view.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => { const e = getExercise(b.dataset.detail); if (e) showExerciseDetail(e); }));
+  view.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', async () => {
+    const e = getExercise(b.dataset.detail);
+    if (e) { await showExerciseDetail(e); if (view.isConnected) paintLive(view, live); }
+  }));
+  view.querySelectorAll('[data-col]').forEach((b) => b.addEventListener('click', () => {
+    const cur = columnPrefs(live, b.dataset.exId);
+    cur[b.dataset.col] = !cur[b.dataset.col];
+    setColumnPrefs(live, b.dataset.exId, cur);
+    paintLive(view, live);
+  }));
+  view.querySelectorAll('[data-move-ex]').forEach((b) => b.addEventListener('click', async () => {
+    const gs = groups(live);
+    const i = gs.findIndex((g) => g.order === Number(b.dataset.moveEx));
+    const j = i + Number(b.dataset.dir);
+    if (j < 0 || j >= gs.length) return;
+    const a = gs[i], c = gs[j];
+    try {
+      for (const x of a.sets) { x.exercise_order = c.order; await api.updateSet(x.id, { exercise_order: c.order }); }
+      for (const x of c.sets) { x.exercise_order = a.order; await api.updateSet(x.id, { exercise_order: a.order }); }
+      paintLive(view, live);
+    } catch (err) { toast(errorMessage(err), 'error'); await reloadTraining(); }
+  }));
 
   view.querySelectorAll('[data-set]').forEach((row) => {
     const id = row.dataset.set;
@@ -351,6 +476,7 @@ function bindLive(view, live) {
         let v = input.value;
         if (f === 'duration_s') v = parseTime(v);
         else if (f === 'set_type') v = v || 'normale';
+        else if (f === 'tempo') { v = v.trim().toUpperCase() || null; if (v && !TEMPO_RE.test(v)) { input.classList.add('invalid'); return; } }
         else v = v === '' ? null : Number(String(v).replace(',', '.'));
         if (f === 'rpe' && v !== null && (v < 1 || v > 10)) { input.classList.add('invalid'); return; }
         input.classList.remove('invalid');
@@ -416,6 +542,7 @@ function collect(row) {
     let v = input.value;
     if (f === 'duration_s') v = parseTime(v);
     else if (f === 'set_type') v = v || 'normale';
+    else if (f === 'tempo') { v = v.trim().toUpperCase() || null; if (v && !TEMPO_RE.test(v)) v = null; }
     else v = v === '' ? null : Number(String(v).replace(',', '.'));
     if (f === 'rpe' && v !== null && (v < 1 || v > 10)) v = null;
     patch[f] = v;
@@ -472,10 +599,14 @@ async function finish(view, live) {
   });
   if (!ok) return;
   try {
+    if (live.paused_at) {
+      Object.assign(live, await api.updateSession(live.id, { paused_ms: (Number(live.paused_ms) || 0) + Math.max(0, Date.now() - new Date(live.paused_at)), paused_at: null }));
+    }
     // Les séries non validées sont retirées de l'historique
     for (const x of state.sets.filter((s) => s.session_id === live.id && !s.done)) await api.deleteSet(x.id);
     const res = await api.finishSession(live.id);
     showLive = false;
+    window.dispatchEvent(new Event('dbz:live'));
     if (res?.xp_gained) { floatReward(view.querySelector('.page-title'), `+${res.xp_gained} XP`); toast(`Séance terminée ! +${res.xp_gained} XP`, 'xp', 3800); }
     else toast('Séance terminée et enregistrée', 'success');
     await reloadTraining();
@@ -489,6 +620,7 @@ async function abandon(view, live) {
   try {
     await api.deleteSession(live.id);
     showLive = false;
+    window.dispatchEvent(new Event('dbz:live'));
     await reloadTraining();
     toast('Séance abandonnée', 'info');
   } catch (e) { toast(errorMessage(e), 'error'); }

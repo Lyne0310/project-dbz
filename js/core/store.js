@@ -1,6 +1,7 @@
 // État global de l'application + notifications de changement.
 import * as api from '../data/api.js';
 import { todayIn, addDays } from '../logic/dates.js';
+import { setCustomPhotos } from '../logic/exercises.js';
 
 const listeners = new Set();
 
@@ -16,6 +17,10 @@ export const state = {
   sessions: [],
   sets: [],
   bodyMetrics: [],
+  foodLogs: [],
+  foodDay: null,
+  customFoods: [],
+  photos: {},
   loaded: false,
   loadError: null,
 };
@@ -47,11 +52,14 @@ export async function loadAll() {
     }
     state.profile = profile;
     const day = today();
-    const [checks, xpEvents, badges, water, templates, sessions, sets, bodyMetrics] = await Promise.all([
+    const [checks, xpEvents, badges, water, templates, sessions, sets, bodyMetrics, foodLogs, customFoods, photoRows] = await Promise.all([
       api.fetchChecks(addDays(day, -60)), api.fetchXpEvents(), api.fetchBadges(), api.fetchWater(day),
       api.fetchTemplates(), api.fetchSessions(), api.fetchSets(), api.fetchBodyMetrics(),
+      api.fetchFoodLogs(day), api.fetchCustomFoods(), api.fetchExercisePhotos(),
     ]);
-    Object.assign(state, { checks, xpEvents, badges, water, waterDay: day, templates, sessions, sets, bodyMetrics, loaded: true });
+    const photos = Object.fromEntries(photoRows.map((r) => [r.exercise_id, r.image_data]));
+    setCustomPhotos(photos);
+    Object.assign(state, { checks, xpEvents, badges, water, waterDay: day, templates, sessions, sets, bodyMetrics, foodLogs, foodDay: day, customFoods, photos, loaded: true });
   } catch (e) {
     state.loadError = e;
   }
@@ -73,6 +81,6 @@ export async function reloadTraining() {
 export function reset() {
   Object.assign(state, {
     session: null, profile: null, checks: [], xpEvents: [], badges: { defs: [], owned: [] }, water: [], waterDay: null,
-    templates: [], sessions: [], sets: [], bodyMetrics: [], loaded: false, loadError: null,
+    templates: [], sessions: [], sets: [], bodyMetrics: [], foodLogs: [], foodDay: null, customFoods: [], photos: {}, loaded: false, loadError: null,
   });
 }

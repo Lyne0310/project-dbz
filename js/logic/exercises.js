@@ -39,8 +39,16 @@ export function getExercise(id) {
   return byId?.get(id) || null;
 }
 
+let customPhotos = {};
+/** Photos personnelles (exercise_id → data URL), prioritaires sur la base libre */
+export function setCustomPhotos(map) { customPhotos = map || {}; }
+export function hasCustomPhoto(ex) { return !!(ex && customPhotos[ex.id]); }
+
+/** i = 0 : position de départ ; i = 1 : position finale */
 export function imageUrl(ex, i = 0) {
-  return ex?.images?.[i] ? IMG_BASE + ex.images[i] : null;
+  if (!ex) return null;
+  if (customPhotos[ex.id]) return i === 0 ? customPhotos[ex.id] : null;
+  return ex.images?.[i] ? IMG_BASE + ex.images[i] : null;
 }
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');

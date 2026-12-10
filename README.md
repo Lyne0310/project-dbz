@@ -20,7 +20,7 @@ Les onglets des étapes suivantes affichent clairement « à venir » : aucune d
 
 ### 1. Créer la base Supabase
 1. Créez un compte et un projet sur https://supabase.com (offre gratuite, région Europe).
-2. **SQL Editor › New query** : exécutez dans l'ordre `001_init.sql`, `002_grants.sql`, `003_entrainement.sql` (dossier `supabase/migrations/`).
+2. **SQL Editor › New query** : exécutez dans l'ordre `001_init.sql`, `002_grants.sql`, `003_entrainement.sql`, `004_nutrition_seances.sql` (dossier `supabase/migrations/`).
 3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/project-dbz/` (et ajoutez-la aussi dans *Redirect URLs*).
 4. **Project Settings › API** : copiez *Project URL* et la clé *anon public*.
 
@@ -59,7 +59,7 @@ Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
 ```bash
 tests/sql/run.sh                 # 70 vérifications : RLS, XP serveur, séances, anti-triche (Postgres local)
 node --test tests/unit/*.mjs     # dates, niveaux, thèmes, nutrition, entraînement, bibliothèque
-python3 tests/e2e/run_e2e.py     # 24 scénarios navigateur mobile + ordinateur
+python3 tests/e2e/run_e2e.py     # 36 scénarios navigateur mobile + ordinateur
 ```
 Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.
 
@@ -69,3 +69,8 @@ Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en
 - **Nutrition** : besoins journaliers (Mifflin-St Jeor × activité) pour sèche, maintien ou prise de masse.
 - **Progression** : niveau, graphiques poids / masse grasse / masse musculaire, progression par exercice (charge, 1RM estimé), historique des séances.
 - Images d'exercices : [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domaine public), via jsDelivr.
+
+## Version 3 — livraison 1 (déc. 2026)
+- **Nutrition** : journal par repas (recherche Open Food Facts, aliments personnalisés, g / ml / unités), jauges consommé / objectif / reste avec marqueur et alerte de dépassement ; objectif recomposition ; coefficient d'activité = activité hors sport + séances par semaine ; objectif calorique manuel ; pas de déficit pour les mineurs.
+  Base CIQUAL : déposer un fichier `data/ciqual.json` (liste d'objets `{source:'ciqual', source_id, name, kcal_100, protein_100, carbs_100, fat_100, fiber_100}`) pour l'activer.
+- **Entraînement** : photos départ / fin dans les séances, photo personnelle pour les exercices sans illustration, 382 exercices en français, tempo, RPE / tempo affichables par exercice, chrono (pause, ±1 / ±5 min), ordre des séances et des exercices modifiable, raccourci « séance en cours ».

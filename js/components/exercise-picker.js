@@ -1,7 +1,9 @@
 // Sélecteur d'exercices (recherche + filtres sport / muscle) et fiche exercice.
 import { icon } from '../core/icons.js';
-import { esc, openModal } from '../core/dom.js';
-import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl } from '../logic/exercises.js';
+import { esc, openModal, toast, errorMessage, confirmDialog } from '../core/dom.js';
+import * as api from '../data/api.js';
+import { state } from '../core/store.js';
+import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl, hasCustomPhoto, setCustomPhotos } from '../logic/exercises.js';
 
 const LIMIT = 60;
 
@@ -92,12 +94,39 @@ export async function pickExercises({ title = 'Ajouter des exercices', multi = t
   });
 }
 
+/** Réduit une photo (≤ 900 px, JPEG) pour l'enregistrer dans le compte */
+function resizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 900, r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.8, data = c.toDataURL('image/jpeg', q);
+      while (data.length > 390000 && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+      URL.revokeObjectURL(img.src);
+      resolve(data);
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 export function showExerciseDetail(e) {
-  const imgs = (e.images || []).map((_, i) => imageUrl(e, i));
+  const i0 = imageUrl(e, 0), i1 = imageUrl(e, 1);
+  const own = hasCustomPhoto(e);
   return openModal({
     title: e.name, wide: true,
     body: `
-      ${imgs.length ? `<div class="ex-gallery">${imgs.map((u) => `<img src="${u}" alt="${esc(e.name)}" loading="lazy" onerror="this.remove()">`).join('')}</div>` : ''}
+      ${i0 ? `<div class="ex-gallery ${i1 ? '' : 'single'}">
+        <figure><img src="${i0}" alt="${esc(e.name)} — ${i1 ? 'position de départ' : 'photo'}" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>${own ? 'Ma photo' : 'Position de départ'}</figcaption></figure>
+        ${i1 ? `<figure><img src="${i1}" alt="${esc(e.name)} — position finale" loading="lazy" onerror="this.closest('figure').remove()"><figcaption>Position finale</figcaption></figure>` : ''}
+      </div>` : `<div class="notice">${icon('info', 18)}<span>Aucune illustration libre de droits n’existe pour cet exercice. Ajoutez votre propre photo pour le reconnaître facilement.</span></div>`}
+      <div class="photo-actions">
+        <label class="btn btn-ghost btn-sm">${icon('plus', 15)} ${own ? 'Remplacer ma photo' : 'Ajouter ma photo'}<input type="file" accept="image/*" data-photo hidden></label>
+        ${own ? `<button type="button" class="btn btn-danger-ghost btn-sm" data-photo-del>${icon('trash', 15)} Retirer ma photo</button>` : ''}
+      </div>
       <div class="ex-tags">
         <span class="tag">${esc(SPORTS.find((s) => s.id === e.sport)?.label || e.sport)}</span>
         ${e.equipment ? `<span class="tag">${esc(e.equipment)}</span>` : ''}
@@ -107,5 +136,29 @@ export function showExerciseDetail(e) {
       ${(e.secondary || []).length ? `<div><div class="section-title" style="margin:4px 0 6px">Muscles secondaires</div><p class="modal-text">${esc(e.secondary.map((m) => MUSCLES[m] || m).join(', '))}</p></div>` : ''}
       ${(e.instructions || []).length ? `<details class="ex-howto"><summary>Instructions (en anglais)</summary><ol>${e.instructions.map((i) => `<li>${esc(i)}</li>`).join('')}</ol></details>` : ''}`,
     actions: [{ label: 'Fermer', value: null }],
+    onMount: (form, close) => {
+      form.querySelector('[data-photo]').addEventListener('change', async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        try {
+          const data = await resizePhoto(file);
+          await api.saveExercisePhoto(e.id, data);
+          state.photos = { ...state.photos, [e.id]: data };
+          setCustomPhotos(state.photos);
+          toast('Photo enregistrée', 'success');
+          close(null);
+          showExerciseDetail(e);
+        } catch (err) { toast(errorMessage(err), 'error'); }
+      });
+      form.querySelector('[data-photo-del]')?.addEventListener('click', async () => {
+        if (!(await confirmDialog({ title: 'Retirer votre photo ?', message: 'L’illustration d’origine sera de nouveau affichée, s’il en existe une.', confirmLabel: 'Retirer', danger: true }))) return;
+        try {
+          await api.deleteExercisePhoto(e.id);
+          const { [e.id]: _, ...rest } = state.photos;
+          state.photos = rest; setCustomPhotos(rest);
+          close(null);
+        } catch (err) { toast(errorMessage(err), 'error'); }
+      });
+    },
   });
 }

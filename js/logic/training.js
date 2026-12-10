@@ -72,6 +72,7 @@ export function setLabel(x) {
   if (x.duration_s) parts.push(fmtDuration(x.duration_s));
   let t = parts.join(' · ') || '—';
   if (x.rpe) t += ` · RPE ${fmtNum(x.rpe)}`;
+  if (x.tempo) t += ` · tempo ${x.tempo}`;
   const st = SET_TYPES[x.set_type]?.short;
   if (st) t += ` (${st === 'D' ? 'dégressive' : 'ratée'})`;
   return t;
@@ -87,7 +88,7 @@ export function summarizeSession(session, sets) {
     byEx.get(x.exercise_id).sets.push(x);
   }
   const volume = own.reduce((a, x) => a + (x.set_type !== 'ratee' && x.weight_kg && x.reps ? x.weight_kg * x.reps : 0), 0);
-  const minutes = session.finished_at ? Math.max(1, Math.round((new Date(session.finished_at) - new Date(session.started_at)) / 60000)) : null;
+  const minutes = session.finished_at ? Math.max(1, Math.round(activeSeconds(session) / 60)) : null;
   return { exercises: [...byEx.values()], setCount: own.length, volume: Math.round(volume), minutes };
 }
 
@@ -110,4 +111,17 @@ export function exerciseHistory(exerciseId, sessions, sets, tz) {
     });
   }
   return out;
+}
+
+/** Durée active d'une séance en secondes (pauses déduites, corrections ± incluses) */
+export function activeSeconds(session, nowMs = Date.now()) {
+  const start = new Date(session.started_at).getTime();
+  const end = session.finished_at ? new Date(session.finished_at).getTime() : session.paused_at ? new Date(session.paused_at).getTime() : nowMs;
+  const pausedOpen = session.finished_at && session.paused_at ? Math.max(0, new Date(session.finished_at).getTime() - new Date(session.paused_at).getTime()) : 0;
+  return Math.max(0, Math.round((end - start - (Number(session.paused_ms) || 0) - pausedOpen) / 1000) + (Number(session.time_offset_s) || 0));
+}
+
+export function fmtClock(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s).padStart(2, '0')}`;
 }

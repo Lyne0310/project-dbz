@@ -19,8 +19,23 @@ passed = []
 def ok(msg):
     passed.append(msg); print('  ✓', msg)
 
+import json as _json
+OFF_DB = [
+  {'code': '1', 'product_name_fr': 'Blanc de poulet cuit', 'brands': 'Le Gaulois', 'nutriments': {'energy-kcal_100g': 121, 'proteins_100g': 22.5, 'carbohydrates_100g': 0, 'fat_100g': 3.4}},
+  {'code': '2', 'product_name_fr': 'Riz basmati cuit', 'brands': 'Taureau Ailé', 'nutriments': {'energy-kcal_100g': 146, 'proteins_100g': 2.9, 'carbohydrates_100g': 31.7, 'fat_100g': 0.6, 'fiber_100g': 0.6}},
+  {'code': '3', 'product_name_fr': 'Haricots verts extra-fins', 'brands': 'Bonduelle', 'nutriments': {'energy-kcal_100g': 25, 'proteins_100g': 1.8, 'carbohydrates_100g': 3.2, 'fat_100g': 0.2, 'fiber_100g': 3.6}},
+  {'code': '4', 'product_name_fr': 'Œuf frais', 'brands': '', 'serving_quantity': 60, 'serving_size': '1 œuf (60 g)', 'nutriments': {'energy-kcal_100g': 140, 'proteins_100g': 12.7, 'carbohydrates_100g': 0.3, 'fat_100g': 9.8}},
+]
+def off_route(route):
+    from urllib.parse import urlparse, parse_qs
+    q = parse_qs(urlparse(route.request.url).query).get('search_terms', [''])[0].lower()
+    words = q.split()
+    res = [p for p in OFF_DB if all(w in p['product_name_fr'].lower() for w in words)]
+    route.fulfill(body=_json.dumps({'products': res}), content_type='application/json', headers={'Access-Control-Allow-Origin': '*'})
+
 def setup(ctx):
     ctx.route(re.compile(r'.*/js/data/api\.js$'), lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))
+    ctx.route(re.compile(r'https://world\.openfoodfacts\.org/.*'), off_route)
     ctx.route(re.compile(r'https://(fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/gh)/.*'), lambda r: r.abort())
 
 def digits(s): return int(re.sub(r'\D', '', s))
@@ -89,33 +104,88 @@ with sync_playwright() as p:
         page.fill(f'input[name={name}]', val); page.locator(f'input[name={name}]').dispatch_event('change')
         expect(page.locator('[data-save]')).to_contain_text('Enregistré')
     page.select_option('select[name=sex]', 'femme'); expect(page.locator('[data-save]')).to_contain_text('Enregistré')
-    page.select_option('select[name=activity_level]', 'actif'); expect(page.locator('[data-save]')).to_contain_text('Enregistré')
-    ok('profil complété')
+    page.select_option('select[name=activity_level]', 'sedentaire'); expect(page.locator('[data-save]')).to_contain_text('Enregistré')
+    page.click('[data-wd="6"]'); expect(page.locator('[data-save]')).to_contain_text('Enregistré')
+    page.click('[data-wd="7"]'); expect(page.locator('[data-save]')).to_contain_text('Enregistré')
+    ok('profil complété (sédentaire hors sport, 5 jours d’entraînement)')
     card = page.locator('[data-form]').bounding_box()
     over = page.evaluate("""(r) => [...document.querySelectorAll('[data-form] input, [data-form] select, [data-form] .field')]
         .filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > r.x + r.width + 0.5 || b.left < r.x - 0.5); }).map(e => e.name || e.className)""", card)
     assert not over, over
     ok('profil : aucun champ ne dépasse de la case (mobile)')
-    expect(page.locator('[data-wd="7"]')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('[data-wd="7"]')).to_have_attribute('aria-pressed', 'false')
     page.screenshot(path=f'{SHOTS}/02-parametres-profil-mobile.png', full_page=True)
 
     print('Nutrition')
     page.click('.nav [data-route="nutrition"]')
+    page.click('[data-sub="besoins"]')
     expect(page.locator('[data-kcal]')).to_be_visible()
-    # Mifflin femme : 10×56 + 6,25×165 − 5×28 − 161 = 1290 ; × 1,725 = 2225,25
-    assert digits(page.locator('[data-kcal]').inner_text()) == 2230, page.locator('[data-kcal]').inner_text()
-    page.click('[data-goal="seche"]')
-    expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?780'))
-    page.click('[data-goal="masse"]')
-    expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'2\D?450'))
-    expect(page.locator('.macro-top', has_text='Protéines')).to_contain_text('101 g')
-    ok('nutrition : besoins selon sèche (1 780) / maintien (2 230) / prise de masse (2 450 kcal)')
-    page.click('[data-goal="seche"]')
-    expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?780'))
-    page.screenshot(path=f'{SHOTS}/03-nutrition-mobile.png', full_page=True)
+    # Mifflin femme : 10×56 + 6,25×165 − 5×28 − 161 = 1290 ; × 1,55 (sédentaire + 5 séances) = 2000
+    assert digits(page.locator('[data-kcal]').inner_text()) == 2000, page.locator('[data-kcal]').inner_text()
+    page.click('[data-goal="recomposition"]'); expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?800'))
+    page.click('[data-goal="seche"]'); expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?600'))
+    page.click('[data-goal="masse"]'); expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'2\D?200'))
+    ok('calcul : maintien 2 000, recomposition 1 800, sèche 1 600, prise de masse 2 200 kcal (coef. 1,55)')
+    page.fill('[name=override]', '1900'); page.click('[data-save-override]')
+    expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?900'))
+    ok('objectif calorique manuel')
+    page.fill('[name=override]', ''); page.click('[data-save-override]')
+    page.click('[data-goal="recomposition"]'); expect(page.locator('[data-kcal]')).to_have_text(re.compile(r'1\D?800'))
+    page.screenshot(path=f'{SHOTS}/03-nutrition-besoins-mobile.png', full_page=True)
+
+    print('Journal alimentaire')
+    page.click('[data-sub="journal"]')
+    expect(page.locator('[data-gauge="kcal"]')).to_contain_text('0 / 1')
+    def add_food(meal, query, pick, qty=None, unit=None, ug=None):
+        page.click(f'[data-add-food="{meal}"]')
+        m = page.locator('dialog.modal').last
+        m.locator('[data-q]').fill(query); m.locator('[data-q]').press('Enter')
+        m.locator('.ex-row', has_text=pick).first.click()
+        q = page.locator('dialog.modal').last
+        if unit: q.locator('select[name=u]').select_option(unit)
+        if ug: q.locator('input[name=ug]').fill(ug)
+        if qty: q.locator('input[name=q]').fill(qty)
+        q.locator('button[type=submit]').click()
+        expect(page.locator('dialog.modal')).to_have_count(0)
+    add_food('dejeuner', 'poulet', 'Blanc de poulet', '150')
+    add_food('dejeuner', 'riz', 'Riz basmati', '200')
+    add_food('dejeuner', 'haricots', 'Haricots verts', '100')
+    # 182 + 292 + 25 = 499 kcal
+    expect(page.locator('[data-gauge="kcal"] [data-consumed]')).to_have_text('499')
+    expect(page.locator('[data-gauge="kcal"] [data-remaining]')).to_contain_text('1')
+    expect(page.locator('[data-meal="dejeuner"] .food-item')).to_have_count(3)
+    ok('journal : 150 g poulet + 200 g riz + 100 g haricots = 499 kcal, additionnés automatiquement')
+    add_food('petit_dejeuner', 'œuf', 'Œuf', '2')
+    expect(page.locator('[data-meal="petit_dejeuner"] .food-item')).to_contain_text('2 unité(s) (60 g/u)')
+    expect(page.locator('[data-gauge="kcal"] [data-consumed]')).to_have_text('667')
+    ok('quantité en unités (2 œufs de 60 g = 168 kcal)')
+    page.locator('[data-meal="dejeuner"] .food-item', has_text='Riz').click()
+    page.locator('dialog.modal input[name=q]').fill('100')
+    page.locator('dialog.modal button[type=submit]').click()
+    expect(page.locator('[data-gauge="kcal"] [data-consumed]')).to_have_text('521')
+    page.locator('[data-meal="dejeuner"] .food-item', has_text='Haricots').click()
+    page.locator('dialog.modal [data-action="0"]').click()
+    expect(page.locator('[data-meal="dejeuner"] .food-item')).to_have_count(2)
+    expect(page.locator('[data-gauge="kcal"] [data-consumed]')).to_have_text('496')
+    ok('modifier la quantité et supprimer un aliment : jauges recalculées')
+    page.click('[data-add-food="collation"]')
+    m = page.locator('dialog.modal').last
+    m.locator('[data-mode="new"]').click()
+    m.locator('[name=cf_name]').fill('Barre maison'); m.locator('[name=cf_kcal]').fill('400'); m.locator('[name=cf_p]').fill('20'); m.locator('[name=cf_c]').fill('45'); m.locator('[name=cf_f]').fill('14')
+    m.locator('[data-cf-save]').click()
+    q = page.locator('dialog.modal').last
+    q.locator('input[name=q]').fill('50'); q.locator('button[type=submit]').click()
+    expect(page.locator('[data-meal="collation"] .food-item')).to_contain_text('Barre maison')
+    ok('aliment personnalisé créé et ajouté')
+    add_food('diner', 'riz', 'Riz basmati', '900')
+    expect(page.locator('[data-gauge="kcal"]')).to_have_class(re.compile('over'))
+    expect(page.locator('[data-gauge="kcal"]')).to_contain_text('Objectif dépassé')
+    expect(page.locator('[data-gauge="kcal"] .gauge-marker')).to_be_visible()
+    ok('jauges : consommé, objectif (marqueur), reste et dépassement signalé')
+    page.screenshot(path=f'{SHOTS}/03-nutrition-journal-mobile.png', full_page=True)
     page.click('.nav [data-route="accueil"]')
-    expect(page.locator('[data-fuel] .stat-value').first).to_contain_text('780')
-    ok('accueil : quota calorique affiché avec l’eau')
+    expect(page.locator('[data-fuel] .stat-value').first).to_contain_text('/ 1')
+    ok('accueil : calories consommées / objectif avec l’eau')
 
     print('Bibliothèque d’exercices')
     page.click('.nav [data-route="entrainement"]')
@@ -136,11 +206,26 @@ with sync_playwright() as p:
     expect(page.locator('dialog.modal')).to_contain_text('Muscles principaux')
     page.locator('dialog.modal [data-close]').click()
     ok('bibliothèque : filtres sport (muscu, boxe, lutte, Hyrox) + muscle + recherche + fiche')
+    page.click('[data-sport=""]'); page.select_option('[data-muscle]', '')
+    page.fill('[data-q]', 'sac de frappe')
+    page.locator('.ex-row', has_text='Sac de frappe').click()
+    expect(page.locator('dialog.modal')).to_contain_text('Aucune illustration libre de droits')
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new('RGB', (1200, 800), (200, 60, 60)).save(buf, 'JPEG')
+    page.locator('dialog.modal [data-photo]').set_input_files({'name': 'sac.jpg', 'mimeType': 'image/jpeg', 'buffer': buf.getvalue()})
+    expect(page.locator('dialog.modal figcaption').last).to_have_text('Ma photo')
+    page.wait_for_timeout(400)
+    print('    modales ouvertes :', page.locator('dialog.modal').count())
+    page.locator('dialog.modal [data-close]').last.click()
+    expect(page.locator('dialog.modal')).to_have_count(0)
+    expect(page.locator('.ex-row', has_text='Sac de frappe').locator('img')).to_have_count(1)
+    ok('photo personnelle ajoutée sur un exercice sans illustration')
 
     print('Création de séance')
     page.click('[data-tab="seances"]')
     page.click('[data-new]')
-    dlg = page.locator('dialog.modal').last
+    dlg = page.locator('dialog.modal').first
     dlg.locator('input[name=name]').fill('Jambes / fessiers')
     dlg.locator('[data-add]').click()
     picker = page.locator('dialog.modal').last
@@ -157,6 +242,21 @@ with sync_playwright() as p:
     expect(page.locator('dialog.modal')).to_have_count(0)
     expect(page.locator('.tpl-name', has_text='Jambes / fessiers')).to_be_visible()
     ok('séance créée avec 2 exercices (sélection multiple)')
+    page.click('[data-new]')
+    d2 = page.locator('dialog.modal').first
+    d2.locator('input[name=name]').fill('Haut du corps')
+    d2.locator('[data-add]').click()
+    pk = page.locator('dialog.modal').last
+    pk.locator('[data-q]').fill('tirage vertical prise large'); pk.locator('.ex-row').first.click(); pk.locator('button[type=submit]').click()
+    d2.locator('button[type=submit]').click()
+    expect(page.locator('.tpl-name')).to_have_count(2)
+    page.click('[data-reorder]')
+    page.locator('[data-tpl-move][data-dir="-1"]').last.click()
+    expect(page.locator('.tpl-name').first).to_have_text('Haut du corps')
+    page.locator('[data-tpl-move][data-dir="1"]').first.click()
+    expect(page.locator('.tpl-name').first).to_have_text('Jambes / fessiers')
+    page.click('[data-reorder]')
+    ok('séances réorganisables')
     page.screenshot(path=f'{SHOTS}/04-seances-mobile.png', full_page=True)
 
     print('Séance en direct')
@@ -185,6 +285,33 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     expect(page.locator('[data-done-count]')).to_have_text('3')
     ok('séance : poids, répétitions, RPE, série dégressive et ratée, ajout/suppression de série')
+    c1 = page.locator('.ex-card').first
+    c1.locator('[data-col="tempo"]').click()
+    t1 = page.locator('.ex-card').first.locator('.set-row:not(.set-header)').first.locator('[data-f="tempo"]')
+    t1.fill('3-1-1-0'); page.wait_for_timeout(600)
+    ok('tempo activable par exercice et saisi (3-1-1-0)')
+    page.locator('.ex-card').nth(1).locator('[data-move-ex][data-dir="-1"]').click()
+    expect(page.locator('.ex-card').first.locator('.ex-name')).to_have_text('Hip thrust barre')
+    page.locator('.ex-card').nth(1).locator('[data-move-ex][data-dir="-1"]').click()
+    expect(page.locator('.ex-card').first.locator('.ex-name')).to_have_text('Presse à cuisses')
+    ok('ordre des exercices modifiable pendant la séance')
+    clock = page.locator('[data-elapsed]')
+    page.click('[data-pause]'); page.wait_for_timeout(300)
+    frozen = clock.inner_text(); page.wait_for_timeout(1300)
+    assert clock.inner_text() == frozen, (frozen, clock.inner_text())
+    page.click('[data-shift="300"]')
+    expect(clock).to_have_text(re.compile(r'^5:'))
+    page.click('[data-shift="-60"]')
+    expect(clock).to_have_text(re.compile(r'^4:'))
+    page.click('[data-pause]')
+    ok('chrono : pause, reprise, +5 min, −1 min')
+    page.click('.nav [data-route="nutrition"]')
+    expect(page.locator('[data-live-pill]')).to_be_visible()
+    expect(page.locator('[data-live-pill]')).to_contain_text('Séance en cours')
+    page.click('[data-live-pill]')
+    expect(page.locator('[data-timer]')).to_be_visible()
+    expect(page.locator('[data-live-pill]')).to_be_hidden()
+    ok('raccourci « séance en cours » en bas de l’écran')
     page.screenshot(path=f'{SHOTS}/05-seance-en-cours-mobile.png', full_page=True)
 
     page.reload()
@@ -209,7 +336,7 @@ with sync_playwright() as p:
     page.click('[data-start]')
     first = page.locator('.ex-card').first
     expect(first.locator('.last-perf')).to_contain_text('Dernière séance')
-    expect(first.locator('.last-perf')).to_contain_text('80 kg × 12 · RPE 8')
+    expect(first.locator('.last-perf')).to_contain_text('80 kg × 12 · RPE 8 · tempo 3-1-1-0')
     expect(first.locator('.last-perf')).to_contain_text('90 kg × 10 (dégressive)')
     expect(page.locator('.ex-card').nth(1).locator('.last-perf')).to_contain_text('60 kg × 5 (ratée)')
     expect(first.locator('.set-row:not(.set-header)').first.locator('[data-f="weight_kg"]')).to_have_value('80')
@@ -251,9 +378,6 @@ with sync_playwright() as p:
     ok('historique : séances avec date et performances')
     page.screenshot(path=f'{SHOTS}/06-progression-mobile.png', full_page=True)
 
-    page.click('.nav [data-route="parametres"]')
-    page.click('[data-wd="6"]'); page.click('[data-wd="7"]')
-    expect(page.locator('[data-save]')).to_contain_text('Enregistré')
 
     print('Ordinateur')
     desk = browser.new_context(viewport={'width': 1440, 'height': 960}, timezone_id='Europe/Paris', locale='fr-FR')
@@ -269,7 +393,7 @@ with sync_playwright() as p:
     d.screenshot(path=f'{SHOTS}/08-exercices-ordinateur.png')
     ok('affichage ordinateur')
 
-    real = [e for e in errors if 'fonts.g' not in e and 'ERR_FAILED' not in e and 'jsdelivr' not in e]
+    real = [e for e in errors if 'fonts.g' not in e and 'ERR_FAILED' not in e and 'jsdelivr' not in e and '404' not in e]  # 404 attendu : data/ciqual.json absent
     assert not real, real
     ok('aucune erreur JavaScript')
     browser.close()

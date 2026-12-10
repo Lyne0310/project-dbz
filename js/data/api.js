@@ -110,7 +110,7 @@ export async function deleteWater(id) {
 /* ---------------- Compte ---------------- */
 export async function exportAllData() {
   const c = client();
-  const tables = ['daily_checks', 'workout_templates', 'template_exercises', 'workout_sessions', 'session_sets', 'body_metrics',
+  const tables = ['food_logs', 'custom_foods', 'daily_checks', 'workout_templates', 'template_exercises', 'workout_sessions', 'session_sets', 'body_metrics',
     'xp_events', 'user_badges', 'water_logs', 'daily_goals', 'goal_completions'];
   const [profile, ...rows] = await Promise.all([
     c.from('profiles').select('*').single().then(unwrap),
@@ -134,7 +134,7 @@ export async function setSleep(done) {
 }
 
 /* ---------------- Modèles de séances ---------------- */
-const TPL_COLS = 'id,name,notes,position,created_at,template_exercises(id,exercise_id,exercise_name,position,target_sets,target_reps,notes)';
+const TPL_COLS = 'id,name,notes,position,created_at,template_exercises(id,exercise_id,exercise_name,position,target_sets,target_reps,notes,show_rpe,show_tempo)';
 export async function fetchTemplates() {
   const rows = unwrap(await client().from('workout_templates').select(TPL_COLS).order('position').order('created_at'));
   return rows.map((t) => ({ ...t, exercises: (t.template_exercises || []).sort((a, b) => a.position - b.position) }));
@@ -151,6 +151,7 @@ export async function saveTemplate({ id, name, notes = null, position = 0 }, exe
     unwrap(await c.from('template_exercises').insert(exercises.map((e, i) => ({
       template_id: tpl.id, exercise_id: e.exercise_id, exercise_name: e.exercise_name, position: i + 1,
       target_sets: e.target_sets || null, target_reps: e.target_reps || null, notes: e.notes || null,
+      show_rpe: e.show_rpe !== false, show_tempo: !!e.show_tempo,
     }))));
   }
   return tpl.id;
@@ -161,8 +162,8 @@ export async function deleteTemplate(id) {
 }
 
 /* ---------------- Séances réalisées ---------------- */
-const SESS_COLS = 'id,template_id,name,started_at,finished_at,notes';
-const SET_COLS = 'id,session_id,exercise_id,exercise_name,exercise_order,set_order,weight_kg,reps,duration_s,distance_m,rpe,set_type,done,created_at';
+const SESS_COLS = 'id,template_id,name,started_at,finished_at,notes,paused_at,paused_ms,time_offset_s';
+const SET_COLS = 'id,session_id,exercise_id,exercise_name,exercise_order,set_order,weight_kg,reps,duration_s,distance_m,rpe,tempo,set_type,done,created_at';
 export async function fetchSessions() {
   return unwrap(await client().from('workout_sessions').select(SESS_COLS).order('started_at', { ascending: false }).limit(2000));
 }
@@ -206,4 +207,55 @@ export async function deleteBodyMetric(id) {
 export async function insertSets(rows) {
   if (!rows.length) return [];
   return unwrap(await client().from('session_sets').insert(rows).select(SET_COLS));
+}
+
+/* ---------------- Journal alimentaire ---------------- */
+const FOOD_COLS = 'id,day,meal,source,source_id,name,brand,quantity,unit,unit_grams,kcal_100,protein_100,carbs_100,fat_100,fiber_100,created_at';
+export async function fetchFoodLogs(day) {
+  return unwrap(await client().from('food_logs').select(FOOD_COLS).eq('day', day).order('created_at'));
+}
+export async function fetchRecentFoods() {
+  return unwrap(await client().from('food_logs').select(FOOD_COLS).order('created_at', { ascending: false }).limit(200));
+}
+export async function addFoodLog(row) {
+  return unwrap(await client().from('food_logs').insert(row).select(FOOD_COLS).single());
+}
+export async function updateFoodLog(id, patch) {
+  return unwrap(await client().from('food_logs').update(patch).eq('id', id).select(FOOD_COLS).single());
+}
+export async function deleteFoodLog(id) {
+  const { error } = await client().from('food_logs').delete().eq('id', id);
+  if (error) throw error;
+}
+const CF_COLS = 'id,name,brand,kcal_100,protein_100,carbs_100,fat_100,fiber_100,unit_label,unit_grams';
+export async function fetchCustomFoods() {
+  return unwrap(await client().from('custom_foods').select(CF_COLS).order('name'));
+}
+export async function createCustomFood(row) {
+  return unwrap(await client().from('custom_foods').insert(row).select(CF_COLS).single());
+}
+export async function deleteCustomFood(id) {
+  const { error } = await client().from('custom_foods').delete().eq('id', id);
+  if (error) throw error;
+}
+
+/* ---------------- Photos personnelles d'exercices ---------------- */
+export async function fetchExercisePhotos() {
+  return unwrap(await client().from('exercise_photos').select('exercise_id,image_data'));
+}
+export async function saveExercisePhoto(exercise_id, image_data) {
+  return unwrap(await client().from('exercise_photos').upsert({ exercise_id, image_data, updated_at: new Date().toISOString() }, { onConflict: 'user_id,exercise_id' }).select('exercise_id').single());
+}
+export async function deleteExercisePhoto(exercise_id) {
+  const { error } = await client().from('exercise_photos').delete().eq('exercise_id', exercise_id);
+  if (error) throw error;
+}
+
+/* ---------------- Ordre des séances ---------------- */
+export async function reorderTemplates(ids) {
+  const c = client();
+  for (let i = 0; i < ids.length; i++) {
+    const { error } = await c.from('workout_templates').update({ position: i + 1 }).eq('id', ids[i]);
+    if (error) throw error;
+  }
 }

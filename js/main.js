@@ -7,6 +7,7 @@ import { levelProgress } from './logic/xp.js';
 import { renderAuth, renderSetup } from './views/auth.js';
 import * as home from './views/home.js';
 import * as training from './views/training.js';
+import { activeSeconds, fmtClock } from './logic/training.js';
 import * as nutrition from './views/nutrition.js';
 import * as progress from './views/progress.js';
 import * as settings from './views/settings.js';
@@ -47,10 +48,26 @@ function mountShell() {
         <div class="side-foot" data-side-foot></div>
       </nav>
       <main class="main" id="view" tabindex="-1"></main>
+      <button type="button" class="live-pill" data-live-pill hidden></button>
     </div>`;
+  root.querySelector('[data-live-pill]').addEventListener('click', () => {
+    training.requestLive();
+    if (location.hash === '#/entrainement') renderRoute(); else location.hash = '#/entrainement';
+  });
   shellMounted = true;
   updateSideFoot();
 }
+
+function updateLivePill() {
+  const pill = root.querySelector('[data-live-pill]');
+  if (!pill) return;
+  const live = state.sessions.find((x) => !x.finished_at);
+  const onLive = !!document.querySelector('#view [data-timer]');
+  pill.hidden = !live || onLive;
+  if (live && !onLive) pill.innerHTML = `${icon('bolt', 16)} <span>Séance en cours · ${esc(live.name)}</span><b>${fmtClock(activeSeconds(live))}</b><span class="lp-go">Reprendre ${icon('right', 15)}</span>`;
+}
+setInterval(updateLivePill, 1000);
+window.addEventListener('dbz:live', () => setTimeout(updateLivePill, 0));
 
 function updateSideFoot() {
   const el = root.querySelector('[data-side-foot]');
@@ -96,6 +113,7 @@ function renderRoute() {
   }
   if (!state.loaded) { view.innerHTML = loadingView(); return; }
   cleanup = route.view.render(view) || null;
+  setTimeout(updateLivePill, 0);
   document.title = `${route.label} · project-dbz`;
 }
 
@@ -120,6 +138,7 @@ subscribe((what) => {
     renderRoute();
   }
   if (what === 'all' || what === 'xp' || what === 'profile') updateSideFoot();
+  setTimeout(updateLivePill, 0);
 });
 
 window.addEventListener('hashchange', () => { if (state.session && !recovering) renderRoute(); });

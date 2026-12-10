@@ -6,6 +6,7 @@ import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js
 import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js';
 import { levelProgress } from '../logic/xp.js';
 import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js';
+import { totals, gauge } from '../logic/food.js';
 import { weekSessions, weekDays, sessionDay } from '../logic/training.js';
 import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js';
 
@@ -34,7 +35,7 @@ export function render(view) {
     if (w === 'xp' || w === 'profile') { renderHero(parts.hero); renderGoals(parts.goals); }
     if (w === 'water') renderGoals(parts.goals);
     if (w === 'training') { renderWeek(parts.week); renderGoals(parts.goals); }
-    if (w === 'profile') { renderFuel(parts.fuel); renderWeek(parts.week); }
+    if (w === 'profile' || w === 'food') { renderFuel(parts.fuel); renderWeek(parts.week); }
   });
 }
 
@@ -83,8 +84,14 @@ function renderFuel(host) {
         ${needs.missing ? '' : `<span class="card-sub">${esc(NUTRITION_GOALS[needs.goal].label)}</span>`}</div>
       ${needs.missing
         ? `<div class="inline-empty">${icon('info', 15)}<span>Complétez votre profil (${esc(needs.missing.join(', '))}) dans <a href="#/parametres">Paramètres</a> pour calculer votre quota.</span></div>`
-        : `<div class="stat-value">${needs.kcal.toLocaleString('fr-FR')}<small>kcal / jour</small></div>
-           <div class="macro-line"><span><b>${needs.protein} g</b> protéines</span><span><b>${needs.carbs} g</b> glucides</span><span><b>${needs.fat} g</b> lipides</span></div>`}
+        : (() => {
+            const tot = state.foodDay === today() ? totals(state.foodLogs) : { kcal: 0, protein: 0 };
+            const g = gauge(tot.kcal, needs.kcal);
+            return `<div class="stat-value">${tot.kcal.toLocaleString('fr-FR')}<small>/ ${needs.kcal.toLocaleString('fr-FR')} kcal</small></div>
+              <div class="gauge ${g.over ? 'over' : ''}" style="margin-top:8px"><div class="gauge-bar"><i class="gauge-fill" style="width:${g.fill}%"></i><span class="gauge-marker" style="left:${g.marker}%"></span></div>
+              <div class="gauge-sub">${g.over ? `Dépassé de <b>${(-g.remaining).toLocaleString('fr-FR')} kcal</b>` : `Reste <b>${g.remaining.toLocaleString('fr-FR')} kcal</b>`} · protéines ${tot.protein} / ${needs.protein} g</div></div>
+              <a class="btn btn-ghost btn-sm" href="#/nutrition" style="margin-top:10px">${icon('plus', 15)} Ajouter un repas</a>`;
+          })()}
       <div class="divider"></div>
       <div data-water-slot></div>
     </div>`;

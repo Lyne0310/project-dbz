@@ -11,7 +11,7 @@ const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
   goal: [['prise_de_masse', 'Prise de masse'], ['maintien', 'Maintien'], ['recomposition', 'Recomposition corporelle'], ['perte_de_graisse', 'Perte de graisse'], ['force', 'Développement de la force'], ['hypertrophie', 'Hypertrophie musculaire']],
   experience: [['debutant', 'Débutant·e'], ['intermediaire', 'Intermédiaire'], ['avance', 'Avancé·e'], ['elite', 'Élite / compétition']],
-  activity_level: [['sedentaire', 'Sédentaire (bureau)'], ['leger', 'Légèrement actif·ve'], ['modere', 'Modérément actif·ve'], ['actif', 'Actif·ve'], ['tres_actif', 'Très actif·ve (métier physique)']],
+  activity_level: [['sedentaire', 'Sédentaire (assis·e, < 5 000 pas)'], ['leger', 'Légère (5 000 – 7 500 pas)'], ['modere', 'Modérée (7 500 – 10 000 pas)'], ['actif', 'Élevée (debout toute la journée)'], ['tres_actif', 'Très élevée (métier physique)']],
 };
 
 // Champs numériques : [min, max, pas]
@@ -81,8 +81,7 @@ function renderProfile(host) {
         <label class="field"><span>Objectif physique</span>${select('goal', p.goal)}</label>
         <label class="field"><span>Niveau en musculation</span>${select('experience', p.experience)}</label>
         <label class="field"><span>Début du suivi</span><input name="tracking_start" type="date" max="${today()}" value="${p.tracking_start || ''}"></label>
-        <label class="field"><span>Séances par semaine</span>${num('training_days_per_week', p.training_days_per_week, '0 à 14')}</label>
-        <label class="field"><span>Activité quotidienne</span>${select('activity_level', p.activity_level)}</label>
+        <label class="field"><span>Activité de la journée <span class="field-hint">hors sport</span></span>${select('activity_level', p.activity_level)}</label>
         <label class="field"><span>Objectif d’eau (L / jour)</span>
           <input name="water_goal_l" type="number" inputmode="decimal" min="0.5" max="10" step="0.1" value="${(p.water_goal_ml / 1000).toString()}"></label>
       </div>

@@ -41,16 +41,21 @@ export async function searchOFF(query, { signal } = {}) {
   return (data.products || []).map(fromOFF).filter(Boolean);
 }
 
-let ciqual = undefined;
-/** Base CIQUAL (ANSES) locale, si le fichier data/ciqual.json a été ajouté */
+export const CIQUAL_VERSION = '2025-1';
+let ciqual = null;
+let ciqualError = null;
+/** Base CIQUAL (Anses 2025) : data/ciqual.json. En cas d'échec, on réessaie au prochain appel. */
 export async function loadCiqual() {
-  if (ciqual !== undefined) return ciqual;
+  if (ciqual) return ciqual;
   try {
-    const res = await fetch('data/ciqual.json', { cache: 'force-cache' });
-    ciqual = res.ok ? await res.json() : null;
-  } catch { ciqual = null; }
+    const res = await fetch(`data/ciqual.json?v=${CIQUAL_VERSION}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    ciqual = await res.json();
+    ciqualError = null;
+  } catch (e) { ciqualError = e; }
   return ciqual;
 }
+export const ciqualStatus = () => (ciqual ? { ok: true, count: ciqual.length } : { ok: false, error: ciqualError ? String(ciqualError.message || ciqualError) : null });
 
 const norm = (s) => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[̀-ͯ]/g, '');
 const escRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -1,12 +1,12 @@
 // NUTRITION — journal alimentaire, jauges, besoins journaliers, eau
-import * as api from '../data/api.js';
-import { state, subscribe, emit, today } from '../core/store.js';
-import { icon } from '../core/icons.js';
-import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js';
-import { MEALS, UNITS, searchOFF, loadCiqual, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js';
-import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js';
-import { renderWaterCard } from '../components/water.js';
+import * as api from '../data/api.js?v=312';
+import { state, subscribe, emit, today } from '../core/store.js?v=312';
+import { icon } from '../core/icons.js?v=312';
+import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=312';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=312';
+import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=312';
+import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=312';
+import { renderWaterCard } from '../components/water.js?v=312';
 
 let sub = 'journal';
 let day = null;
@@ -172,10 +172,18 @@ async function addFoodFlow(meal, body) {
         if (mode === 'search') {
           pane.innerHTML = `
             <label class="search-field">${icon('search', 18)}<input type="search" data-q placeholder="Poulet, riz cuit, skyr, marque…" autocomplete="off" enterkeyhint="search"></label>
-            <p class="muted small" style="margin:8px 2px 0">3 484 aliments CIQUAL (Anses 2025) + produits de marque Open Food Facts. Valeurs pour 100 g.</p>
+            <p class="muted small" style="margin:8px 2px 0" data-ciqual-status>Chargement de la base d’aliments…</p>
             <div data-res class="ex-results">${list(recentFoods(), 'Tapez au moins 3 lettres pour rechercher.')}</div>`;
           if (recentFoods().length) pane.querySelector('[data-res]').insertAdjacentHTML('afterbegin', '<div class="section-title" style="margin:12px 2px 6px">Récemment utilisés</div>');
           bindPick();
+          loadCiqual().then(() => {
+            const st = ciqualStatus();
+            const el = pane.querySelector('[data-ciqual-status]');
+            if (!el) return;
+            el.innerHTML = st.ok
+              ? `${st.count.toLocaleString('fr-FR')} aliments CIQUAL (Anses 2025) + produits de marque Open Food Facts. Valeurs pour 100 g.`
+              : `<span style="color:var(--danger)">Base d’aliments non chargée${st.error ? ` (${esc(st.error)})` : ''}.</span> Vérifiez la connexion puis rouvrez cette fenêtre. Les produits de marque restent disponibles.`;
+          });
           const q = pane.querySelector('[data-q]');
           let timer;
           q.addEventListener('input', () => {

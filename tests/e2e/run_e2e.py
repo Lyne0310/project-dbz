@@ -34,7 +34,7 @@ def off_route(route):
     route.fulfill(body=_json.dumps({'products': res}), content_type='application/json', headers={'Access-Control-Allow-Origin': '*'})
 
 def setup(ctx):
-    ctx.route(re.compile(r'.*/js/data/api\.js$'), lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))
+    ctx.route(re.compile(r'.*/js/data/api\.js(\?v=[\w.-]+)?$'), lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))
     ctx.route(re.compile(r'https://world\.openfoodfacts\.org/.*'), off_route)
     ctx.route(re.compile(r'https://(fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/gh)/.*'), lambda r: r.abort())
 

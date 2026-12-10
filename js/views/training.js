@@ -1,12 +1,12 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks } from '../core/store.js';
-import { icon } from '../core/icons.js';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js';
-import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js';
-import { formatShort } from '../logic/dates.js';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js';
+import * as api from '../data/api.js?v=312';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks } from '../core/store.js?v=312';
+import { icon } from '../core/icons.js?v=312';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=312';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=312';
+import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=312';
+import { formatShort } from '../logic/dates.js?v=312';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=312';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };

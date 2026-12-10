@@ -1,11 +1,12 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
-import * as api from '../data/api.js';
-import { state, emit, today, subscribe } from '../core/store.js';
-import { icon } from '../core/icons.js';
-import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js';
-import { THEMES, getTheme } from '../theme/themes.js';
-import { applyTheme, currentTheme } from '../theme/theme-manager.js';
-import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js';
+import * as api from '../data/api.js?v=312';
+import { state, emit, today, subscribe } from '../core/store.js?v=312';
+import { icon } from '../core/icons.js?v=312';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=312';
+import { THEMES, getTheme } from '../theme/themes.js?v=312';
+import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=312';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=312';
+import { APP_VERSION } from '../config.js?v=312';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
@@ -328,6 +329,7 @@ function renderAccount(host) {
         <div class="rs-text"><span class="rs-title" style="color:var(--danger)">Supprimer mon compte</span><span class="rs-desc">Efface définitivement le compte et toutes ses données.</span></div>
         <button class="btn btn-danger-ghost btn-sm" data-delete>${icon('trash', 16)} Supprimer</button>
       </div>
+      <p class="muted small" style="margin:10px 0 0">Version de l’appli : ${esc(APP_VERSION)}</p>
     </div>`;
 
   host.querySelector('[data-password]').addEventListener('click', () => openModal({

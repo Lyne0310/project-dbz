@@ -1,13 +1,13 @@
 // PROGRESSION — niveau, composition corporelle, progression par exercice, historique des séances
-import * as api from '../data/api.js';
-import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks } from '../core/store.js';
-import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js';
-import { icon } from '../core/icons.js';
-import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js';
-import { levelProgress, xpForLevel } from '../logic/xp.js';
-import { formatShort, formatLong } from '../logic/dates.js';
-import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js';
-import { lineChartHTML } from '../components/line-chart.js';
+import * as api from '../data/api.js?v=312';
+import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks } from '../core/store.js?v=312';
+import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=312';
+import { icon } from '../core/icons.js?v=312';
+import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=312';
+import { levelProgress, xpForLevel } from '../logic/xp.js?v=312';
+import { formatShort, formatLong } from '../logic/dates.js?v=312';
+import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=312';
+import { lineChartHTML } from '../components/line-chart.js?v=312';
 
 const METRICS = {
   weight_kg: { label: 'Poids', unit: 'kg' },

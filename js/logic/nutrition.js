@@ -3,7 +3,7 @@
 //   femme : 10 × poids + 6,25 × taille − 5 × âge − 161
 //   homme : 10 × poids + 6,25 × taille − 5 × âge + 5
 // Dépense totale = métabolisme de base × facteur d'activité.
-import { ageFromBirthDate } from './dates.js';
+import { ageFromBirthDate } from './dates.js?v=312';
 
 // Coefficients d'activité classiques (dépense totale / métabolisme de base)
 export const PAL = [1.2, 1.375, 1.55, 1.725, 1.9];

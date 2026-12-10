@@ -79,3 +79,6 @@ Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en
 - **Rangs** : 25 exercices × 19 rangs (Bronze 1 → Saiyan). Seuil = référence Or 3 × (poids / 90)^0,67 × coef. sexe (famille) × coef. âge × multiplicateur (0,30 → 1,60). Performance = meilleur 1RM estimé (Epley) ; tractions / dips : calcul sur le lest. Rangs obtenus conservés (table `user_ranks`, sans modification ni suppression). Références des machines personnalisables. Désactivé avant 16 ans.
 - **Progression** : case des rangs ; progression par exercice avec seulement la barre de recherche.
 - **Paramètres** : sections repliables et éléments plus compacts.
+
+## Mise à jour du cache
+Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `?v=` à tous les imports), et mettre à jour `APP_VERSION` dans `js/config.js`.

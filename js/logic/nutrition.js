@@ -3,7 +3,7 @@
 //   femme : 10 × poids + 6,25 × taille − 5 × âge − 161
 //   homme : 10 × poids + 6,25 × taille − 5 × âge + 5
 // Dépense totale = métabolisme de base × facteur d'activité.
-import { ageFromBirthDate } from './dates.js?v=320';
+import { ageFromBirthDate } from './dates.js?v=330';
 
 // Coefficients d'activité classiques (dépense totale / métabolisme de base)
 export const PAL = [1.2, 1.375, 1.55, 1.725, 1.9];
@@ -62,13 +62,14 @@ export function computeNeeds(profile, today, goalKey = profile?.nutrition_goal |
   const { factor, idx } = activityFactor(profile.activity_level, perWeek);
   const b = bmr({ weight, height, age, sex: profile.sex });
   const tdee = b * factor;
-  // Mineur·e : jamais de déficit automatique (croissance et récupération)
+  // Mineur·e : sèche possible mais progressive (déficit limité à 10 %, jamais sous 1,4 × le métabolisme de base)
   const minor = age < 18;
-  const kFactor = minor ? Math.max(1, goal.kcalFactor) : goal.kcalFactor;
-  const computed = Math.round(tdee * kFactor / 10) * 10;
+  const kFactor = minor ? Math.max(0.90, goal.kcalFactor) : goal.kcalFactor;
+  let computed = Math.round(tdee * kFactor / 10) * 10;
+  if (minor && kFactor < 1) computed = Math.max(computed, Math.round((b * 1.4) / 10) * 10);
   const override = Number(profile.calorie_target_override) || null;
   const kcal = override || computed;
-  const protein = Math.round(weight * goal.proteinPerKg);
+  const protein = Math.round(weight * (age < 18 ? Math.min(goal.proteinPerKg, 1.6) : goal.proteinPerKg));
   // Lipides : 0,9 g/kg, et au moins 20 % des calories
   const fat = Math.round(Math.max(weight * 0.9, (kcal * 0.2) / 9));
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));

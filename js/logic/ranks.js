@@ -1,16 +1,18 @@
-// Classement par exercice : 19 rangs, de Bronze 1 à Saiyan.
-// Seuil = référence Or 3 (homme 90 kg, 18–29 ans) × coef. poids × coef. sexe × coef. âge × multiplicateur du rang.
+// Classement par exercice : 21 rangs, de Bronze 1 à Ultra Instinct.
+// Seuil = référence (homme 90 kg, 18–29 ans) × coef. poids × coef. sexe × coef. âge × multiplicateur du rang.
 // Les coefficients sont des paramètres de calibration du classement, pas des standards biologiques.
-import { e1rm, finishedSessions } from './training.js?v=320';
+import { e1rm, finishedSessions } from './training.js?v=330';
 
+// Échelle exigeante (v2) : Or 3 = 1,20 × la référence, Ultra Instinct = 3,00 ×
+export const MAX_LEVEL = 20;
 export const RANKS = [
-  ['Bronze 1', 'bronze', 0.30], ['Bronze 2', 'bronze', 0.3875], ['Bronze 3', 'bronze', 0.475],
-  ['Argent 1', 'argent', 0.5625], ['Argent 2', 'argent', 0.65], ['Argent 3', 'argent', 0.7375],
-  ['Or 1', 'or', 0.825], ['Or 2', 'or', 0.9125], ['Or 3', 'or', 1.00],
-  ['Platine 1', 'platine', 1.05], ['Platine 2', 'platine', 1.10], ['Platine 3', 'platine', 1.15],
-  ['Diamant 1', 'diamant', 1.20], ['Diamant 2', 'diamant', 1.25], ['Diamant 3', 'diamant', 1.30],
-  ['Mythique 1', 'mythique', 1.37], ['Mythique 2', 'mythique', 1.43], ['Mythique 3', 'mythique', 1.50],
-  ['Saiyan', 'saiyan', 1.60],
+  ['Bronze 1', 'bronze', 0.40], ['Bronze 2', 'bronze', 0.50], ['Bronze 3', 'bronze', 0.60],
+  ['Argent 1', 'argent', 0.70], ['Argent 2', 'argent', 0.80], ['Argent 3', 'argent', 0.90],
+  ['Or 1', 'or', 1.00], ['Or 2', 'or', 1.10], ['Or 3', 'or', 1.20],
+  ['Platine 1', 'platine', 1.30], ['Platine 2', 'platine', 1.40], ['Platine 3', 'platine', 1.50],
+  ['Diamant 1', 'diamant', 1.62], ['Diamant 2', 'diamant', 1.74], ['Diamant 3', 'diamant', 1.86],
+  ['Mythique 1', 'mythique', 2.00], ['Mythique 2', 'mythique', 2.15], ['Mythique 3', 'mythique', 2.30],
+  ['Saiyan', 'saiyan', 2.50], ['Super Saiyan', 'ssj', 2.75], ['Ultra Instinct', 'ui', 3.00],
 ].map(([name, tier, mult], level) => ({ level, name, tier, mult }));
 
 export const FAMILIES = {
@@ -95,7 +97,7 @@ export function bestPerformance(ex, sessions, sets, bodyweight) {
       perf = e1rm(w, x.reps);
     }
     if (perf === null) continue;
-    if (!best || perf > best.perf) best = { perf, set: x };
+    if (!best || perf > best.perf) best = { perf, set: x, session_id: x.session_id };
   }
   return best;
 }
@@ -114,10 +116,10 @@ export function rankStatus(ex, profileInfo, sessions, sets, storedMax = -1) {
   const best = bestPerformance(ex, sessions, sets, profileInfo.weight);
   const current = best ? levelFor(best.perf, th.values) : -1;
   const level = Math.max(current, storedMax);
-  const next = level < 18 ? th.values[level + 1] : null;
+  const next = level < MAX_LEVEL ? th.values[level + 1] : null;
   const prev = level >= 0 ? th.values[level] : 0;
   const pct = next === null ? 100 : best ? Math.max(0, Math.min(100, ((best.perf - prev) / (next - prev)) * 100)) : 0;
-  return { ex, values: th.values, ref: th.ref, best, current, level, rank: level >= 0 ? RANKS[level] : null, next, nextRank: level < 18 ? RANKS[level + 1] : null, pct, provisional: !best };
+  return { ex, values: th.values, ref: th.ref, best, current, level, rank: level >= 0 ? RANKS[level] : null, next, nextRank: level < MAX_LEVEL ? RANKS[level + 1] : null, pct, provisional: !best };
 }
 
 export function unitLabel(ex) {

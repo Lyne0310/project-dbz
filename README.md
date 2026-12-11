@@ -20,7 +20,7 @@ Les onglets des étapes suivantes affichent clairement « à venir » : aucune d
 
 ### 1. Créer la base Supabase
 1. Créez un compte et un projet sur https://supabase.com (offre gratuite, région Europe).
-2. **SQL Editor › New query** : exécutez dans l'ordre `001_init.sql`, `002_grants.sql`, `003_entrainement.sql`, `004_nutrition_seances.sql`, `005_rangs.sql` (dossier `supabase/migrations/`).
+2. **SQL Editor › New query** : exécutez dans l'ordre `001_init.sql`, `002_grants.sql`, `003_entrainement.sql`, `004_nutrition_seances.sql`, `005_rangs.sql`, `006_rangs_v2.sql` (dossier `supabase/migrations/`).
 3. **Authentication › URL Configuration** : dans *Site URL*, mettez l'adresse de votre site, par ex. `https://lyne0310.github.io/project-dbz/` (et ajoutez-la aussi dans *Redirect URLs*).
 4. **Project Settings › API** : copiez *Project URL* et la clé *anon public*.
 
@@ -59,7 +59,7 @@ Ajouter un thème = ajouter une entrée dans `js/theme/themes.js`.
 ```bash
 tests/sql/run.sh                 # 70 vérifications : RLS, XP serveur, séances, anti-triche (Postgres local)
 node --test tests/unit/*.mjs     # dates, niveaux, thèmes, nutrition, entraînement, bibliothèque
-python3 tests/e2e/run_e2e.py     # 45 scénarios navigateur mobile + ordinateur
+python3 tests/e2e/run_e2e.py     # 49 scénarios navigateur mobile + ordinateur
 ```
 Les tests navigateur remplacent `js/data/api.js` par `tests/e2e/fake-api.js` (en mémoire). Ce fichier n'est jamais chargé par l'application réelle.
 
@@ -86,3 +86,11 @@ Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `
 ## Version 3.2
 - 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
 - Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.
+
+## Version 3.3
+- Objectif sommeil : 8 h (20 XP).
+- Recherche d'aliments plein écran, grille de cartes illustrées (pictogramme selon l'aliment ou sa catégorie, photo d'emballage pour les marques).
+- Sèche possible pour les mineurs : avertissement, déficit limité à 10 %, plancher à 1,4 × métabolisme de base, protéines ≤ 1,6 g/kg.
+- 21 rangs : + Super Saiyan (2,75 ×) et Ultra Instinct (3,00 ×) ; échelle plus exigeante (Or 3 = 1,20 ×). Recalcul unique des rangs existants (`reset_ranks_for_new_scale`).
+- Animation plein écran au déblocage (dès la série validée), son facultatif, aperçu dans Paramètres › Apparence.
+- Rangs liés à la séance qui les justifie : suppression d'une séance → rangs retirés puis recalculés sur les séances restantes.

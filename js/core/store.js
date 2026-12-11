@@ -1,8 +1,8 @@
 // État global de l'application + notifications de changement.
-import * as api from '../data/api.js?v=320';
-import { todayIn, addDays, ageFromBirthDate } from '../logic/dates.js?v=320';
-import { RANKED, RANKS, rankStatus } from '../logic/ranks.js?v=320';
-import { setCustomPhotos } from '../logic/exercises.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { todayIn, addDays, ageFromBirthDate } from '../logic/dates.js?v=330';
+import { RANKED, RANKS, rankStatus } from '../logic/ranks.js?v=330';
+import { setCustomPhotos } from '../logic/exercises.js?v=330';
 
 const listeners = new Set();
 
@@ -96,20 +96,48 @@ export function rankProfile() {
 export function storedMax(id) {
   return Math.max(-1, ...state.userRanks.filter((r) => r.rank_ex === id).map((r) => r.level));
 }
-export function allRankStatuses() {
+export function allRankStatuses({ includeLive = false } = {}) {
   const info = rankProfile();
-  return RANKED.map((ex) => rankStatus(ex, info, state.sessions, state.sets, storedMax(ex.id)));
+  // Pendant une séance, les séries déjà validées comptent tout de suite
+  const sessions = includeLive ? state.sessions.map((x) => (x.finished_at ? x : { ...x, finished_at: new Date().toISOString() })) : state.sessions;
+  return RANKED.map((ex) => rankStatus(ex, info, sessions, state.sets, storedMax(ex.id)));
 }
-/** Enregistre les nouveaux rangs atteints ; renvoie la liste des promotions */
-export async function syncRanks() {
+
+let migrating = null;
+/** Passage unique à la nouvelle échelle de rangs : les anciens rangs sont recalculés */
+async function ensureNewScale() {
+  if ((state.profile?.ranks_scale ?? 2) >= 2) return;
+  if (!migrating) {
+    migrating = (async () => {
+      await api.resetRanksForNewScale();
+      state.userRanks = await api.fetchUserRanks();
+      state.profile = { ...state.profile, ranks_scale: 2 };
+    })().finally(() => { migrating = null; });
+  }
+  await migrating;
+}
+
+/** Recharge les rangs depuis le serveur (après suppression d'une séance) puis recalcule */
+export async function refreshRanks() {
+  state.userRanks = await api.fetchUserRanks();
+  emit('ranks');
+  return syncRanks();
+}
+
+/**
+ * Enregistre les nouveaux rangs atteints (chacun lié à la séance qui le justifie).
+ * Renvoie la liste des promotions : [{ ex, rank, previous }]
+ */
+export async function syncRanks({ includeLive = false } = {}) {
+  await ensureNewScale();
   const rows = [];
   const promos = [];
-  for (const st of allRankStatuses()) {
+  for (const st of allRankStatuses({ includeLive })) {
     if (st.disabled || !st.best) continue;
     const prev = storedMax(st.ex.id);
     if (st.current > prev) {
-      for (let l = prev + 1; l <= st.current; l++) rows.push({ rank_ex: st.ex.id, level: l, performance: st.best.perf });
-      promos.push({ ex: st.ex, rank: RANKS[st.current] });
+      for (let l = prev + 1; l <= st.current; l++) rows.push({ rank_ex: st.ex.id, level: l, performance: st.best.perf, session_id: st.best.session_id || null });
+      promos.push({ ex: st.ex, rank: RANKS[st.current], previous: prev >= 0 ? RANKS[prev] : null });
     }
   }
   if (!rows.length) return [];
@@ -117,4 +145,12 @@ export async function syncRanks() {
   state.userRanks = [...state.userRanks, ...(saved?.length ? saved : rows.map((r) => ({ ...r, achieved_at: new Date().toISOString() })))];
   emit('ranks');
   return promos;
+}
+
+/** Pendant une séance : retire les rangs de la séance en cours puis recalcule (série décochée / modifiée) */
+export async function recheckLiveRanks(sessionId) {
+  if (!state.userRanks.some((r) => r.session_id === sessionId)) return [];
+  await api.dropSessionRanks(sessionId);
+  state.userRanks = state.userRanks.filter((r) => r.session_id !== sessionId);
+  return syncRanks({ includeLive: true });
 }

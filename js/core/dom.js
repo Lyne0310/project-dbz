@@ -1,5 +1,5 @@
 // Petits utilitaires d'interface : échappement, toasts, fenêtres modales.
-import { icon } from './icons.js?v=320';
+import { icon } from './icons.js?v=330';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -49,10 +49,10 @@ export function errorMessage(err) {
 }
 
 /* ---------- Modales ---------- */
-export function openModal({ title, body, actions = [], onMount, wide = false }) {
+export function openModal({ title, body, actions = [], onMount, wide = false, full = false }) {
   return new Promise((resolve) => {
     const dlg = document.createElement('dialog');
-    dlg.className = `modal ${wide ? 'modal-wide' : ''}`;
+    dlg.className = `modal ${wide ? 'modal-wide' : ''} ${full ? 'modal-full' : ''}`;
     dlg.innerHTML = `
       <form method="dialog" class="modal-inner" novalidate>
         <header class="modal-head">

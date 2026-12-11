@@ -1,4 +1,4 @@
-import { getTheme, DEFAULT_THEME, RANK_COLORS } from './themes.js?v=320';
+import { getTheme, DEFAULT_THEME, RANK_COLORS } from './themes.js?v=330';
 
 const LS_KEY = 'athletic.theme';
 const media = window.matchMedia('(prefers-color-scheme: dark)');

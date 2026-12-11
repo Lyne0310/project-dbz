@@ -9,7 +9,7 @@ const fresh = () => ({
   session: null,
   profile: {
     id: 'u1', pseudo: null, timezone: 'Europe/Paris', theme: 'midnight-black', color_mode: 'dark', water_goal_ml: 2500,
-    training_weekdays: [1, 2, 3, 4, 5, 6, 7], nutrition_goal: 'maintien', rank_refs: {},
+    training_weekdays: [1, 2, 3, 4, 5, 6, 7], nutrition_goal: 'maintien', rank_refs: {}, rank_sound: false, ranks_scale: 1,
     is_public: false, share_level: false, share_ranks: false, share_records: false, share_stats: false, share_progress: false,
     share_photos: false, share_measurements: false, share_nutrition: false, share_age: false, share_height: false, share_weight: false,
   },
@@ -133,6 +133,7 @@ export async function finishSession(id) {
 }
 export async function deleteSession(id) {
   db.sessions = db.sessions.filter((x) => x.id !== id); db.sets = db.sets.filter((x) => x.session_id !== id);
+  db.ranks = db.ranks.filter((r) => r.session_id !== id); // cascade comme en base
   if (!db.sessions.some((s) => s.finished_at && todayIn(db.profile.timezone, new Date(s.started_at)) === today())) {
     if (db.checks.some((c) => c.day === today() && c.code === 'session')) setCheck('session', false);
   }
@@ -181,3 +182,6 @@ export async function insertUserRanks(rows) {
   }
   return delay(out);
 }
+
+export async function resetRanksForNewScale() { if ((db.profile.ranks_scale || 1) < 2) { db.ranks = []; db.profile.ranks_scale = 2; } return delay(); }
+export async function dropSessionRanks(sessionId) { db.ranks = db.ranks.filter((r) => r.session_id !== sessionId); return delay(); }

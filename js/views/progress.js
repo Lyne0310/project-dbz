@@ -1,13 +1,13 @@
 // PROGRESSION — niveau, composition corporelle, progression par exercice, historique des séances
-import * as api from '../data/api.js?v=320';
-import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks } from '../core/store.js?v=320';
-import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=320';
-import { icon } from '../core/icons.js?v=320';
-import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=320';
-import { levelProgress, xpForLevel } from '../logic/xp.js?v=320';
-import { formatShort, formatLong } from '../logic/dates.js?v=320';
-import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=320';
-import { lineChartHTML } from '../components/line-chart.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks, refreshRanks } from '../core/store.js?v=330';
+import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=330';
+import { icon } from '../core/icons.js?v=330';
+import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=330';
+import { levelProgress, xpForLevel } from '../logic/xp.js?v=330';
+import { formatShort, formatLong } from '../logic/dates.js?v=330';
+import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=330';
+import { lineChartHTML } from '../components/line-chart.js?v=330';
 
 const METRICS = {
   weight_kg: { label: 'Poids', unit: 'kg' },
@@ -33,7 +33,7 @@ export function render(view) {
   paintLevel(h('level'));
   paintRanks(h('ranks'));
   paintBody(h('body'));
-  syncRanks().then((promos) => promos.forEach((p) => toast(`Nouveau rang : ${p.rank.name} — ${p.ex.name}`, 'badge', 5000))).catch(() => {});
+  syncRanks().catch(() => {}); // recalcul silencieux : l'animation n'a lieu qu'au moment du déblocage
   paintExercise(h('ex'));
   paintHistory(h('history'));
   reloadGamification().catch(() => {});
@@ -66,8 +66,8 @@ const fmtKg = (v) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 
 
 export function emblemHTML(rank, size = 44) {
   if (!rank) return `<span class="emblem none" style="--s:${size}px">${icon('lock', Math.round(size * 0.4))}</span>`;
-  const sub = rank.name.split(' ')[1] || '';
-  return `<span class="emblem tier-${rank.tier}" style="--s:${size}px;--rc:var(--rank-${rank.tier})" title="${esc(rank.name)}"><b>${rank.tier === 'saiyan' ? '★' : esc(sub)}</b></span>`;
+  const sub = rank.tier === 'ui' ? 'UI' : rank.tier === 'ssj' ? 'SS' : rank.tier === 'saiyan' ? '★' : (rank.name.split(' ')[1] || '');
+  return `<span class="emblem tier-${rank.tier}" style="--s:${size}px;--rc:var(--rank-${rank.tier})" title="${esc(rank.name)}"><b>${esc(sub)}</b></span>`;
 }
 
 function paintRanks(host) {
@@ -81,7 +81,7 @@ function paintRanks(host) {
     <details class="card acc rank-acc" ${open ? 'open' : ''}>
       <summary><span class="acc-ic">${icon('trophy', 18)}</span><span class="acc-text"><b>Rangs par exercice</b><small>${ranked.length}/25 classés${ranked.length ? ` · meilleur : ${esc(ranked.sort((a, b) => b.level - a.level)[0].rank.name)}` : ''}</small></span><span class="acc-chev">${icon('down', 18)}</span></summary>
       <div class="acc-body">
-      <div class="rank-ladder" aria-label="Les 19 rangs">${['bronze', 'argent', 'or', 'platine', 'diamant', 'mythique', 'saiyan'].map((t) => `<span class="rl tier-${t}" style="--rc:var(--rank-${t})">${t === 'saiyan' ? 'Saiyan' : t.charAt(0).toUpperCase() + t.slice(1)}</span>`).join('')}</div>
+      <div class="rank-ladder" aria-label="Les 21 rangs">${[['bronze', 'Bronze'], ['argent', 'Argent'], ['or', 'Or'], ['platine', 'Platine'], ['diamant', 'Diamant'], ['mythique', 'Mythique'], ['saiyan', 'Saiyan'], ['ssj', 'Super Saiyan'], ['ui', 'Ultra Instinct']].map(([t, l]) => `<span class="rl tier-${t}" style="--rc:var(--rank-${t})">${l}</span>`).join('')}</div>
       ${disabled ? `<div class="inline-empty" style="margin:10px 0">${icon('info', 15)}<span>${esc(disabled.reason)} <a href="#/parametres">Paramètres</a></span></div>` : `
       <div class="chips-scroll" style="margin:12px 0 10px">
         <button type="button" class="chip ${!rankFamily ? 'on' : ''}" data-fam="">Tous</button>
@@ -117,7 +117,7 @@ function rankDetail(st) {
       <table class="rank-table"><thead><tr><th>Rang</th><th>Seuil (${unitLabel(st.ex)})</th></tr></thead><tbody>
         ${RANKS.map((r, i) => `<tr class="${st.level >= i ? 'got' : ''} ${st.level === i ? 'current' : ''}"><td><span class="dot" style="background:var(--rank-${r.tier})"></span>${esc(r.name)}</td><td>${fmtKg(st.values[i])}${st.level >= i ? ` ${icon('check', 13, 'inline-ic')}` : ''}</td></tr>`).join('')}
       </tbody></table>
-      ${st.ex.machine ? `<div class="field"><span>Référence Or 3 pour votre machine <span class="field-hint">par défaut ${st.ex.ref} kg (homme 90 kg, 18–29 ans)</span></span>
+      ${st.ex.machine ? `<div class="field"><span>Charge de référence de votre machine (rang Or 1) <span class="field-hint">par défaut ${st.ex.ref} kg pour un homme de 90 kg, 18–29 ans</span></span>
         <div class="override" style="margin:0"><input name="ref" type="number" inputmode="decimal" min="1" max="2000" step="0.5" value="${state.profile.rank_refs?.[st.ex.id] ?? ''}" placeholder="${st.ex.ref}"><button type="button" class="btn btn-ghost btn-sm" data-save-ref>Enregistrer</button></div></div>` : ''}
       <p class="muted small" style="margin:0">Exercices comptés : ${st.ex.ids.map((id) => esc(id.replace(/_/g, ' '))).join(', ')}.</p>`,
     actions: [{ label: 'Fermer', value: null }],
@@ -327,6 +327,7 @@ function paintHistory(host) {
     try {
       await api.deleteSession(b.dataset.delS);
       await reloadTraining();
+      await refreshRanks().catch(() => {});
       reloadGamification().catch(() => {});
       toast('Séance supprimée', 'success');
     } catch (e) { toast(errorMessage(e), 'error'); }

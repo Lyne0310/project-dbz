@@ -1,7 +1,7 @@
 // Couche d'accès aux données : TOUTES les lectures / écritures passent ici.
 // Les vues n'appellent jamais Supabase directement.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=320';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=330';
 
 export const isConfigured = cfgOk;
 
@@ -262,9 +262,16 @@ export async function reorderTemplates(ids) {
 
 /* ---------------- Rangs ---------------- */
 export async function fetchUserRanks() {
-  return unwrap(await client().from('user_ranks').select('rank_ex,level,performance,achieved_at'));
+  return unwrap(await client().from('user_ranks').select('rank_ex,level,performance,achieved_at,session_id'));
 }
 export async function insertUserRanks(rows) {
   if (!rows.length) return [];
-  return unwrap(await client().from('user_ranks').upsert(rows, { onConflict: 'user_id,rank_ex,level', ignoreDuplicates: true }).select('rank_ex,level,performance,achieved_at'));
+  return unwrap(await client().from('user_ranks').upsert(rows, { onConflict: 'user_id,rank_ex,level', ignoreDuplicates: true })
+    .select('rank_ex,level,performance,achieved_at,session_id'));
+}
+export async function resetRanksForNewScale() {
+  return unwrap(await client().rpc('reset_ranks_for_new_scale'));
+}
+export async function dropSessionRanks(sessionId) {
+  return unwrap(await client().rpc('drop_session_ranks', { p_session_id: sessionId }));
 }

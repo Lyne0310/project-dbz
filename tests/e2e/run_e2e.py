@@ -40,6 +40,14 @@ def setup(ctx):
 
 def digits(s): return int(re.sub(r'\D', '', s))
 
+celebrations = []
+def dismiss_rankup(page, wait=600):
+    page.wait_for_timeout(wait)
+    while page.locator('.rankup').count():
+        celebrations.append(page.locator('.rankup .ru-name').first.inner_text())
+        page.locator('.rankup .ru-ok').first.click()
+        page.wait_for_timeout(450)
+
 with sync_playwright() as p:
     browser = p.chromium.launch()
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, timezone_id='Europe/Paris', locale='fr-FR', has_touch=True, is_mobile=True)
@@ -72,12 +80,12 @@ with sync_playwright() as p:
     expect(page.locator('[data-goals] .goal')).to_have_count(3)
     expect(page.locator('[data-progress-label]')).to_have_text('0/3 objectifs terminés — 0 %')
     ok('accueil : 4 cases (niveau, semaine, calories + eau, 3 objectifs)')
-    for t in ['Boire 2,5 L', 'Dormir au moins 7 h', 'Faire ma séance du jour']:
+    for t in ['Boire 2,5 L', 'Dormir au moins 8 h', 'Faire ma séance du jour']:
         expect(page.locator('.goal-title', has_text=t)).to_be_visible()
     expect(page.locator('[data-goal="water"] .xp-tag')).to_have_text('+10 XP')
     expect(page.locator('[data-goal="sleep"] .xp-tag')).to_have_text('+20 XP')
     expect(page.locator('[data-goal="session"] .xp-tag')).to_have_text('+30 XP')
-    ok('objectifs : boire 2,5 L (10 XP), dormir 7 h (20 XP), séance (30 XP)')
+    ok('objectifs : boire 2,5 L (10 XP), dormir 8 h (20 XP), séance (30 XP)')
     page.screenshot(path=f'{SHOTS}/01-accueil-mobile.png', full_page=True)
 
     w = page.locator('[data-fuel]')
@@ -145,7 +153,7 @@ with sync_playwright() as p:
         page.click(f'[data-add-food="{meal}"]')
         m = page.locator('dialog.modal').last
         m.locator('[data-q]').fill(query); m.locator('[data-q]').press('Enter')
-        m.locator('.ex-row', has_text=pick).first.click()
+        m.locator('.food-card', has_text=pick).first.click()
         q = page.locator('dialog.modal').last
         if unit: q.locator('select[name=u]').select_option(unit)
         if ug: q.locator('input[name=ug]').fill(ug)
@@ -155,11 +163,18 @@ with sync_playwright() as p:
     page.click('[data-add-food="diner"]')
     m = page.locator('dialog.modal').last
     m.locator('[data-q]').fill('riz blanc cuit')
-    expect(m.locator('.ex-row', has_text='Riz blanc, cuit').first).to_be_visible()
-    expect(m.locator('.ex-row', has_text='Riz blanc, cuit').first.locator('.src-tag')).to_have_text('CIQUAL')
+    expect(m.locator('.food-card', has_text='Riz blanc, cuit').first).to_be_visible()
+    expect(m.locator('.food-card', has_text='Riz blanc, cuit').first.locator('.fc-illus')).to_have_text('🍚')
     m.locator('[data-q]').fill('haricot vert cuit')
-    expect(m.locator('.ex-row').first).to_contain_text('Haricot vert, cuit')
-    expect(m.locator('.ex-row').first).to_contain_text('29 kcal')
+    expect(m.locator('.food-card').first).to_contain_text('Haricot vert, cuit')
+    expect(m.locator('.food-card').first.locator('.fc-kcal b')).to_have_text('29')
+    vw = page.evaluate('innerWidth')
+    box = m.bounding_box(); assert box['width'] >= vw - 1 and box['height'] >= 800, box
+    wide = page.evaluate("""[...document.querySelectorAll('dialog.modal *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth + 1; }).length""")
+    assert wide == 0, wide
+    cols = page.evaluate("getComputedStyle(document.querySelector('.food-grid')).gridTemplateColumns.split(' ').length")
+    assert cols == 2, cols
+    ok('recherche d’aliments plein écran : grandes cartes illustrées, 2 colonnes, aucun débordement')
     m.locator('[data-close]').click()
     expect(page.locator('dialog.modal')).to_have_count(0)
     ok('base CIQUAL (3 484 aliments) : résultats instantanés, sans accents')
@@ -284,10 +299,12 @@ with sync_playwright() as p:
     r1 = c1.locator('.set-row:not(.set-header)').nth(0)
     r1.locator('[data-f="weight_kg"]').fill('80'); r1.locator('[data-f="reps"]').fill('12'); r1.locator('[data-f="rpe"]').fill('8')
     r1.locator('[data-done]').click()
+    dismiss_rankup(page)
     r2 = c1.locator('.set-row:not(.set-header)').nth(1)
     r2.locator('[data-f="weight_kg"]').fill('90'); r2.locator('[data-f="reps"]').fill('10')
     r2.locator('[data-f="set_type"]').select_option('degressive')
     r2.locator('[data-done]').click()
+    dismiss_rankup(page)
     c2 = page.locator('.ex-card').nth(1)
     c2.locator('[data-add-set]').click()
     expect(c2.locator('.set-row:not(.set-header)')).to_have_count(4)
@@ -298,8 +315,11 @@ with sync_playwright() as p:
     h1.locator('[data-f="weight_kg"]').fill('60'); h1.locator('[data-f="reps"]').fill('5')
     h1.locator('[data-f="set_type"]').select_option('ratee')
     h1.locator('[data-done]').click()
+    dismiss_rankup(page)
     page.wait_for_timeout(600)
     expect(page.locator('[data-done-count]')).to_have_text('3')
+    assert celebrations and celebrations[0].upper() == 'BRONZE 1', celebrations
+    ok(f'animation de nouveau rang dès la série validée ({celebrations})')
     ok('séance : poids, répétitions, RPE, série dégressive et ratée, ajout/suppression de série')
     c1 = page.locator('.ex-card').first
     c1.locator('[data-col="tempo"]').click()
@@ -341,6 +361,8 @@ with sync_playwright() as p:
     expect(page.get_by_text('Terminer la séance ?')).to_be_visible()
     page.locator('dialog.modal button[type=submit]').click()
     expect(page.locator('.toast', has_text='+30 XP')).to_be_visible()
+    n_before = len(celebrations); dismiss_rankup(page, 900)
+    assert len(celebrations) == n_before, celebrations   # pas de deuxième animation pour le même rang
     ok('séance terminée : +30 XP')
     page.click('.nav [data-route="accueil"]')
     expect(page.locator('[data-progress-label]')).to_have_text('3/3 objectifs terminés — 100 %')
@@ -399,18 +421,19 @@ with sync_playwright() as p:
     print('Rangs')
     page.click('.nav [data-route="progression"]')
     expect(page.locator('[data-ranks] .rank-item')).to_have_count(25)
-    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Bronze 3')
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Bronze 2')
     expect(page.locator('[data-rank="hip_thrust"] .rank-name')).to_have_text('Provisoire')
     page.click('[data-rank="leg_press"]')
-    expect(page.locator('dialog.modal .rank-table tbody tr')).to_have_count(19)
-    expect(page.locator('dialog.modal .rank-table tr.current')).to_contain_text('Bronze 3')
-    expect(page.locator('dialog.modal .rank-table tr').nth(9)).to_contain_text('245')   # Or 3 = 420 × (56/90)^0,67 × 0,80 ≈ 244,5 → 245
+    expect(page.locator('dialog.modal .rank-table tbody tr')).to_have_count(21)
+    expect(page.locator('dialog.modal .rank-table tr.current')).to_contain_text('Bronze 2')
+    expect(page.locator('dialog.modal .rank-table tr').nth(9)).to_contain_text('295')   # Or 3 = 420 × (56/90)^0,67 × 0,80 × 1,20 ≈ 293 → 295
+    expect(page.locator('dialog.modal .rank-table tr').nth(21)).to_contain_text('Ultra Instinct')
     page.fill('dialog.modal input[name=ref]', '300'); page.click('dialog.modal [data-save-ref]')
     expect(page.locator('dialog.modal')).to_have_count(0)
-    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 2')   # référence plus basse : seuils recalculés
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 1')   # référence plus basse : seuils recalculés
     page.click('[data-rank="leg_press"]'); page.fill('dialog.modal input[name=ref]', ''); page.click('dialog.modal [data-save-ref]')
-    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 2')   # rang déjà obtenu : conservé
-    ok('rangs : 25 exercices, 19 seuils, rang calculé (Presse : Bronze 3), référence machine, seuils recalculés, titre conservé')
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Argent 1')   # rang déjà obtenu : conservé
+    ok('rangs : 25 exercices, 21 seuils (jusqu’à Ultra Instinct), échelle exigeante, référence machine, titre conservé')
     page.click('[data-fam="jambes"]')
     expect(page.locator('[data-ranks] .rank-item')).to_have_count(7)
     ok('rangs filtrés par famille')
@@ -422,6 +445,12 @@ with sync_playwright() as p:
     page.click('.rank-acc summary')
     expect(page.locator('[data-ranks] .rank-item').first).to_be_visible()
     ok('case des rangs repliable (état mémorisé)')
+    page.locator('.hist-item summary').first.click()
+    page.locator('[data-del-s]').first.click()
+    page.locator('dialog.modal button[type=submit]').click()
+    expect(page.locator('.hist-item')).to_have_count(0)
+    expect(page.locator('[data-rank="leg_press"] .rank-name')).to_have_text('Provisoire')
+    ok('séance supprimée : records et rangs qui en dépendaient retirés et recalculés')
     page.screenshot(path=f'{SHOTS}/09-rangs-mobile.png', full_page=True)
     page.click('.nav [data-route="parametres"]')
     page.click('[data-acc="appearance"] summary')
@@ -438,6 +467,19 @@ with sync_playwright() as p:
     expect(page.locator('[data-acc="appearance"]')).not_to_have_attribute('open', '')
     ok('15 thèmes (dont 5 illustrés) ; section fermable depuis son titre qui reste visible')
     page.click('[data-acc="appearance"] summary')
+    page.locator('[data-rank-sound]').check()
+    page.click('[data-preview="20"]')
+    expect(page.locator('.rankup.rankup-ui')).to_be_visible()
+    expect(page.locator('.rankup .ru-name')).to_have_text('Ultra Instinct')
+    page.wait_for_timeout(1300)
+    page.screenshot(path=f'{SHOTS}/11-ultra-instinct-mobile.png')
+    page.locator('.rankup .ru-ok').click()
+    page.click('[data-preview="19"]')
+    expect(page.locator('.rankup.rankup-ssj')).to_be_visible()
+    page.wait_for_timeout(900); page.screenshot(path=f'{SHOTS}/12-super-saiyan-mobile.png')
+    page.locator('.rankup .ru-ok').click()
+    expect(page.locator('.rankup')).to_have_count(0)
+    ok('aperçu des animations Super Saiyan / Ultra Instinct, son activable')
     ok('thème appliqué depuis les paramètres compacts')
     page.click('[data-acc="account"] summary')
     expect(page.locator('[data-acc="account"] [data-logout]')).to_be_visible()

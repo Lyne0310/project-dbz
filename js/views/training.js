@@ -1,12 +1,13 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js?v=320';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks } from '../core/store.js?v=320';
-import { icon } from '../core/icons.js?v=320';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=320';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=320';
-import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=320';
-import { formatShort } from '../logic/dates.js?v=320';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=330';
+import { celebrate } from '../components/rank-up.js?v=330';
+import { icon } from '../core/icons.js?v=330';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=330';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=330';
+import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=330';
+import { formatShort } from '../logic/dates.js?v=330';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=330';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };
@@ -442,6 +443,18 @@ function exerciseCardHTML(live, g, idx, count) {
 
 const saveTimers = new Map();
 
+/** Nouveau rang dès la validation d'une série (animation uniquement au déblocage) */
+async function checkRanksLive(live, removed) {
+  try {
+    // Rang le plus haut déjà obtenu par exercice, avant recalcul
+    const before = {};
+    for (const r of state.userRanks) before[r.rank_ex] = Math.max(before[r.rank_ex] ?? -1, r.level);
+    const promos = removed ? await recheckLiveRanks(live.id) : await syncRanks({ includeLive: true });
+    const real = promos.filter((p) => p.rank.level > (before[p.ex.id] ?? -1)); // seulement les vrais déblocages
+    if (real.length) celebrate(real, { sound: !!state.profile?.rank_sound });
+  } catch { /* le rang sera recalculé en fin de séance */ }
+}
+
 function bindLive(view, live) {
   view.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', async () => {
     const e = getExercise(b.dataset.detail);
@@ -484,7 +497,10 @@ function bindLive(view, live) {
         cur[f] = v;
         if (f === 'set_type') row.className = `set-row ${cur.done ? 'done' : ''} type-${v}`;
         clearTimeout(saveTimers.get(id));
-        saveTimers.set(id, setTimeout(() => saveSet(id, { [f]: v }, input), 450));
+        saveTimers.set(id, setTimeout(async () => {
+          await saveSet(id, { [f]: v }, input);
+          if (cur.done && ['weight_kg', 'reps', 'set_type'].includes(f)) checkRanksLive(live, true);
+        }, 450));
       });
     });
     row.querySelector('[data-done]').addEventListener('click', async (e) => {
@@ -499,12 +515,15 @@ function bindLive(view, live) {
       if (cur.done) btn.classList.add('pop');
       updateDoneCount(view, live);
       await saveSet(id, patch, btn);
+      checkRanksLive(live, !cur.done);
     });
     row.querySelector('[data-del]').addEventListener('click', async () => {
       try {
+        const wasDone = state.sets.find((s) => s.id === id)?.done;
         await api.deleteSet(id);
         state.sets = state.sets.filter((s) => s.id !== id);
         paintLive(view, live);
+        if (wasDone) checkRanksLive(live, true);
       } catch (err) { toast(errorMessage(err), 'error'); }
     });
   });
@@ -611,7 +630,7 @@ async function finish(view, live) {
     else toast('Séance terminée et enregistrée', 'success');
     await reloadTraining();
     reloadGamification().catch(() => {});
-    syncRanks().then((promos) => promos.forEach((p) => toast(`Nouveau rang : ${p.rank.name} — ${p.ex.name}`, 'badge', 5000))).catch(() => {});
+    syncRanks().then((promos) => promos.length && celebrate(promos, { sound: !!state.profile?.rank_sound })).catch(() => {});
   } catch (e) { toast(errorMessage(e), 'error'); }
 }
 
@@ -621,6 +640,7 @@ async function abandon(view, live) {
   try {
     await api.deleteSession(live.id);
     showLive = false;
+    refreshRanks().catch(() => {});
     window.dispatchEvent(new Event('dbz:live'));
     await reloadTraining();
     toast('Séance abandonnée', 'info');

@@ -1,12 +1,13 @@
 // NUTRITION — journal alimentaire, jauges, besoins journaliers, eau
-import * as api from '../data/api.js?v=320';
-import { state, subscribe, emit, today } from '../core/store.js?v=320';
-import { icon } from '../core/icons.js?v=320';
-import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=320';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=320';
-import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=320';
-import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=320';
-import { renderWaterCard } from '../components/water.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { state, subscribe, emit, today } from '../core/store.js?v=330';
+import { icon } from '../core/icons.js?v=330';
+import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=330';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=330';
+import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=330';
+import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=330';
+import { foodEmoji } from '../logic/food-illus.js?v=330';
+import { renderWaterCard } from '../components/water.js?v=330';
 
 let sub = 'journal';
 let day = null;
@@ -128,11 +129,14 @@ function paintMeals(host, body) {
 
 /* ----------------------- RECHERCHE / AJOUT D'ALIMENT ----------------------- */
 function foodRowHTML(f, i) {
-  return `<li class="ex-row" data-pick="${i}">
-    <div class="ex-thumb sm">${f.image ? `<img src="${esc(f.image)}" alt="" loading="lazy" onerror="this.remove()">` : icon('nutrition', 16)}</div>
-    <div class="ex-info"><div class="ex-name">${esc(f.name)}</div>
-      <div class="ex-meta">${f.source === 'ciqual' ? `<span class="src-tag">CIQUAL</span> ` : f.source === 'custom' ? '<span class="src-tag">Perso</span> ' : ''}${f.brand ? `${esc(f.brand)} · ` : ''}${Math.round(f.kcal_100)} kcal · P ${f.protein_100} · G ${f.carbs_100} · L ${f.fat_100} <span class="faint">/ 100 g</span></div></div>
-    <span class="ex-go">${icon('plus', 18)}</span></li>`;
+  const emo = foodEmoji(f);
+  return `<li class="food-card" data-pick="${i}" role="button" tabindex="0">
+    <div class="fc-illus">${f.image ? `<img src="${esc(f.image)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${emo}'}))">` : `<span aria-hidden="true">${emo}</span>`}</div>
+    <div class="fc-name">${esc(f.name)}</div>
+    <div class="fc-kcal"><b>${Math.round(f.kcal_100)}</b> kcal <span class="faint">/ 100 g</span></div>
+    <div class="fc-macros">P ${f.protein_100} · G ${f.carbs_100} · L ${f.fat_100}</div>
+    <div class="fc-src">${f.source === 'ciqual' ? `<span class="src-tag">CIQUAL</span> ` : f.source === 'custom' ? '<span class="src-tag">Perso</span> ' : ''}${f.brand ? esc(f.brand) : ''}</div>
+  </li>`;
 }
 
 function recentFoods() {
@@ -151,7 +155,7 @@ async function addFoodFlow(meal, body) {
   let results = [];
   let ctrl = null;
   const picked = await openModal({
-    title: 'Ajouter un aliment', wide: true,
+    title: 'Ajouter un aliment', full: true,
     body: `
       <div class="segmented full" data-modes>
         <button type="button" data-mode="search" aria-pressed="true">${icon('search', 15)} Rechercher</button>
@@ -164,9 +168,12 @@ async function addFoodFlow(meal, body) {
       const pane = form.querySelector('[data-pane]');
       const list = (items, empty) => {
         results = items;
-        return items.length ? `<ul class="ex-list">${items.map(foodRowHTML).join('')}</ul>` : `<div class="empty"><p>${empty}</p></div>`;
+        return items.length ? `<ul class="food-grid">${items.map(foodRowHTML).join('')}</ul>` : `<div class="empty"><p>${empty}</p></div>`;
       };
-      const bindPick = () => pane.querySelectorAll('[data-pick]').forEach((li) => li.addEventListener('click', () => close(results[Number(li.dataset.pick)])));
+      const bindPick = () => pane.querySelectorAll('[data-pick]').forEach((li) => {
+        li.addEventListener('click', () => close(results[Number(li.dataset.pick)]));
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter') close(results[Number(li.dataset.pick)]); });
+      });
       const paintPane = () => {
         form.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
         if (mode === 'search') {
@@ -363,7 +370,7 @@ function paintNeeds(body) {
       : `
         <div class="kcal-big"><span data-kcal>${n.kcal.toLocaleString('fr-FR')}</span><small>kcal / jour${n.override ? ' · objectif manuel' : ''}</small></div>
         <div class="muted small center">${esc(NUTRITION_GOALS[goalKey].note)} · maintien ${n.tdee.toLocaleString('fr-FR')} kcal${n.override ? ` · calcul : ${n.computed.toLocaleString('fr-FR')} kcal` : ''}</div>
-        ${n.minor ? `<div class="notice" style="margin-top:12px">${icon('info', 18)}<span>Moins de 18 ans : aucun déficit n’est appliqué, pour respecter la croissance et la récupération.</span></div>` : ''}
+        ${n.minor ? `<div class="notice warn" style="margin-top:12px">${icon('info', 18)}<span><b>Moins de 18 ans :</b> pendant la croissance, un déficit calorique peut freiner le développement, la récupération et la performance. ${NUTRITION_GOALS[goalKey].kcalFactor < 1 ? 'Le déficit est donc limité à 10 % et jamais sous un seuil minimal. Avance progressivement, garde des repas complets et parles-en à un adulte ou à un professionnel de santé.' : 'Les besoins affichés couvrent la croissance et l’entraînement.'}</span></div>` : ''}
         <div class="macros">
           ${macroBar('Protéines', n.protein, 4, n.kcal, 'm-p')}
           ${macroBar('Glucides', n.carbs, 4, n.kcal, 'm-c')}

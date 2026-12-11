@@ -111,5 +111,5 @@ export function getTheme(id) {
 // Couleurs des rangs RPG : fixes, indépendantes du thème.
 export const RANK_COLORS = {
   bronze: '#c27a3f', argent: '#c0c7d1', or: '#f2c230', platine: '#5fd3c6',
-  diamant: '#6aa8ff', mythique: '#b46bff', saiyan: '#ffb21e', epique: '#b46bff', monstre: '#ff4d5e', atomique: '#7dff6a',
+  diamant: '#6aa8ff', mythique: '#b46bff', saiyan: '#ff8a1e', ssj: '#ffd21a', ui: '#dfe8ff', epique: '#b46bff', monstre: '#ff4d5e', atomique: '#7dff6a',
 };

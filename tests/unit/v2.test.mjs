@@ -18,7 +18,8 @@ test('nutrition : Mifflin-St Jeor', () => {
   assert.equal(computeNeeds({ ...p, training_weekdays: [] }, '2026-12-08').factor, 1.2);
   assert.equal(computeNeeds({ ...p, calorie_target_override: 1900 }, '2026-12-08').kcal, 1900);
   const minor = computeNeeds({ ...p, birth_date: '2011-01-01' }, '2026-12-08', 'seche');
-  assert.ok(minor.minor && minor.kcal === minor.computed && minor.kcal >= Math.round(minor.tdee / 10) * 10 - 10, 'pas de déficit pour un·e mineur·e');
+  assert.ok(minor.minor && minor.kcal >= Math.round(minor.tdee * 0.9 / 10) * 10 && minor.kcal < minor.tdee, 'sèche possible pour un·e mineur·e, déficit limité à 10 %');
+  assert.ok(minor.protein <= Math.round(56 * 1.6), 'protéines adaptées');
   const n = computeNeeds(p, '2026-12-08', 'seche');
   assert.ok(Math.abs(n.protein * 4 + n.carbs * 4 + n.fat * 9 - n.kcal) <= 4, 'macros = calories');
   assert.deepEqual(computeNeeds({ weight_kg: 56 }, '2026-12-08').missing, ['taille', 'date de naissance', 'sexe', 'activité quotidienne']);

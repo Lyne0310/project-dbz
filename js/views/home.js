@@ -1,14 +1,14 @@
 // ACCUEIL — niveau, entraînements de la semaine, calories + eau, 3 objectifs du jour
-import * as api from '../data/api.js?v=320';
-import { state, subscribe, today, tz, xpTotal, reloadGamification } from '../core/store.js?v=320';
-import { icon } from '../core/icons.js?v=320';
-import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js?v=320';
-import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js?v=320';
-import { levelProgress } from '../logic/xp.js?v=320';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=320';
-import { totals, gauge } from '../logic/food.js?v=320';
-import { weekSessions, weekDays, sessionDay } from '../logic/training.js?v=320';
-import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { state, subscribe, today, tz, xpTotal, reloadGamification } from '../core/store.js?v=330';
+import { icon } from '../core/icons.js?v=330';
+import { esc, toast, errorMessage, floatReward, fmtLiters } from '../core/dom.js?v=330';
+import { formatLong, isoDow, WEEKDAYS } from '../logic/dates.js?v=330';
+import { levelProgress } from '../logic/xp.js?v=330';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=330';
+import { totals, gauge } from '../logic/food.js?v=330';
+import { weekSessions, weekDays, sessionDay } from '../logic/training.js?v=330';
+import { renderWaterCard, waterTotal, ringSVG } from '../components/water.js?v=330';
 
 export function render(view) {
   const t = today();
@@ -107,7 +107,7 @@ function goalRows() {
   const rows = [
     { code: 'water', title: `Boire ${fmtLiters(goal)}`, xp: 10, done: has('water'), auto: true,
       meta: `${fmtLiters(w)} / ${fmtLiters(goal)} — validé automatiquement` },
-    { code: 'sleep', title: 'Dormir au moins 7 h', xp: 20, done: has('sleep'), auto: false, meta: 'À cocher le matin' },
+    { code: 'sleep', title: 'Dormir au moins 8 h', xp: 20, done: has('sleep'), auto: false, meta: 'À cocher le matin' },
   ];
   if (isTraining) rows.push({ code: 'session', title: 'Faire ma séance du jour', xp: 30, done: has('session'), auto: true,
     meta: has('session') ? 'Séance terminée' : 'Auto. en fin de séance' });

@@ -1,12 +1,14 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
-import * as api from '../data/api.js?v=320';
-import { state, emit, today, subscribe } from '../core/store.js?v=320';
-import { icon } from '../core/icons.js?v=320';
-import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=320';
-import { THEMES, getTheme } from '../theme/themes.js?v=320';
-import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=320';
-import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=320';
-import { APP_VERSION } from '../config.js?v=320';
+import * as api from '../data/api.js?v=330';
+import { state, emit, today, subscribe } from '../core/store.js?v=330';
+import { icon } from '../core/icons.js?v=330';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=330';
+import { THEMES, getTheme } from '../theme/themes.js?v=330';
+import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=330';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=330';
+import { celebrate } from '../components/rank-up.js?v=330';
+import { RANKS } from '../logic/ranks.js?v=330';
+import { APP_VERSION } from '../config.js?v=330';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
@@ -221,6 +223,14 @@ function renderAppearance(host) {
           <button type="button" data-mode="auto" aria-pressed="${cur.mode === 'auto'}">${icon('monitor', 16)} Auto</button>
         </div>
       </div>
+      <div class="row-setting">
+        <div class="rs-text"><span class="rs-title">Son lors d’un nouveau rang</span><span class="rs-desc">Effet sonore pendant l’animation de déblocage.</span></div>
+        <label class="switch"><input type="checkbox" data-rank-sound ${state.profile?.rank_sound ? 'checked' : ''} aria-label="Son lors d’un nouveau rang"><span></span></label>
+      </div>
+      <div class="row-setting">
+        <div class="rs-text"><span class="rs-title">Aperçu des animations</span><span class="rs-desc">Sans rien débloquer.</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-preview="8">Or</button><button type="button" class="btn btn-ghost btn-sm" data-preview="19">Super Saiyan</button><button type="button" class="btn btn-ghost btn-sm" data-preview="20">Ultra Instinct</button></div>
+      </div>
       <div class="theme-grid" style="margin-top:14px">
         ${THEMES.map((t) => `
           <div class="theme-card ${t.id === cur.theme ? 'active' : ''}" data-theme-card="${t.id}">
@@ -235,6 +245,14 @@ function renderAppearance(host) {
       </div>
     </div>`;
 
+  host.querySelector('[data-rank-sound]').addEventListener('change', async (e) => {
+    try { state.profile = await api.updateProfile({ rank_sound: e.target.checked }); emit('profile'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(errorMessage(err), 'error'); }
+  });
+  host.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => {
+    const rank = RANKS[Number(b.dataset.preview)];
+    celebrate([{ ex: { id: 'apercu', name: 'Aperçu' }, rank, previous: RANKS[Number(b.dataset.preview) - 1] }], { sound: !!state.profile?.rank_sound, preview: true });
+  }));
   host.querySelectorAll('[data-apply]').forEach((b) => b.addEventListener('click', () => {
     const t = getTheme(b.dataset.apply);
     save(host, t.id, t.native);

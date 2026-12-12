@@ -1,13 +1,14 @@
 // PROGRESSION — niveau, composition corporelle, progression par exercice, historique des séances
-import * as api from '../data/api.js?v=330';
-import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks, refreshRanks } from '../core/store.js?v=330';
-import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=330';
-import { icon } from '../core/icons.js?v=330';
-import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=330';
-import { levelProgress, xpForLevel } from '../logic/xp.js?v=330';
-import { formatShort, formatLong } from '../logic/dates.js?v=330';
-import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=330';
-import { lineChartHTML } from '../components/line-chart.js?v=330';
+import { emblemSVG } from '../components/emblem.js?v=340';
+import * as api from '../data/api.js?v=340';
+import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks, refreshRanks } from '../core/store.js?v=340';
+import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=340';
+import { icon } from '../core/icons.js?v=340';
+import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=340';
+import { levelProgress, xpForLevel } from '../logic/xp.js?v=340';
+import { formatShort, formatLong } from '../logic/dates.js?v=340';
+import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=340';
+import { lineChartHTML } from '../components/line-chart.js?v=340';
 
 const METRICS = {
   weight_kg: { label: 'Poids', unit: 'kg' },
@@ -64,10 +65,9 @@ function paintLevel(host) {
 let rankFamily = '';
 const fmtKg = (v) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
-export function emblemHTML(rank, size = 44) {
+export function emblemHTML(rank, size = 48) {
   if (!rank) return `<span class="emblem none" style="--s:${size}px">${icon('lock', Math.round(size * 0.4))}</span>`;
-  const sub = rank.tier === 'ui' ? 'UI' : rank.tier === 'ssj' ? 'SS' : rank.tier === 'saiyan' ? '★' : (rank.name.split(' ')[1] || '');
-  return `<span class="emblem tier-${rank.tier}" style="--s:${size}px;--rc:var(--rank-${rank.tier})" title="${esc(rank.name)}"><b>${esc(sub)}</b></span>`;
+  return `<span class="emblem2" style="--s:${size}px" title="${esc(rank.name)}">${emblemSVG(rank, size)}</span>`;
 }
 
 function paintRanks(host) {

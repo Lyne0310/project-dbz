@@ -1,13 +1,13 @@
 // NUTRITION — journal alimentaire, jauges, besoins journaliers, eau
-import * as api from '../data/api.js?v=330';
-import { state, subscribe, emit, today } from '../core/store.js?v=330';
-import { icon } from '../core/icons.js?v=330';
-import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=330';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=330';
-import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=330';
-import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=330';
-import { foodEmoji } from '../logic/food-illus.js?v=330';
-import { renderWaterCard } from '../components/water.js?v=330';
+import * as api from '../data/api.js?v=340';
+import { state, subscribe, emit, today } from '../core/store.js?v=340';
+import { icon } from '../core/icons.js?v=340';
+import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=340';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=340';
+import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=340';
+import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=340';
+import { foodEmoji } from '../logic/food-illus.js?v=340';
+import { renderWaterCard } from '../components/water.js?v=340';
 
 let sub = 'journal';
 let day = null;

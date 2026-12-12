@@ -87,6 +87,12 @@ Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `
 - 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
 - Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.
 
+## Version 3.4
+
+- Emblèmes de rang redessinés : hexagone biseauté avec reflet, sous-rang en chiffres romains, ailes dès Diamant, couronne et halo pour Saiyan, Super Saiyan et Ultra Instinct.
+- Animation de nouveau rang : l'ancien emblème se fissure et éclate avant l'arrivée du nouveau.
+- Animation « nouveau record » pendant la séance (combattant en aura) quand une série bat le meilleur 1RM estimé (ou le nombre de répétitions au poids du corps) des séances précédentes ; une fois par exercice et par séance, avant l'animation de rang. Aperçu dans Paramètres › Apparence.
+
 ## Version 3.3
 - Objectif sommeil : 8 h (20 XP).
 - Recherche d'aliments plein écran, grille de cartes illustrées (pictogramme selon l'aliment ou sa catégorie, photo d'emballage pour les marques).

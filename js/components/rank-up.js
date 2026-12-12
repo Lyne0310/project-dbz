@@ -1,5 +1,6 @@
 // Animation plein écran lors d'un nouveau rang (uniquement au moment du déblocage).
-import { esc, toast, prefersReducedMotion } from '../core/dom.js?v=330';
+import { esc, toast, prefersReducedMotion } from '../core/dom.js?v=340';
+import { emblemSVG } from './emblem.js?v=340';
 
 const EPIC = new Set(['saiyan', 'ssj', 'ui']);
 
@@ -21,16 +22,19 @@ function playSound(tier) {
   } catch { /* son indisponible */ }
 }
 
-function emblemBig(rank) {
-  const label = rank.tier === 'ui' ? 'UI' : rank.tier === 'ssj' ? 'SS' : rank.tier === 'saiyan' ? '★' : (rank.name.split(' ')[1] || '');
-  return `<span class="emblem tier-${rank.tier}" style="--s:120px;--rc:var(--rank-${rank.tier})"><b>${esc(label)}</b></span>`;
+const SHARDS = [[30, -60], [70, 0], [30, 60], [-30, 60], [-70, 0], [-30, -60]];
+function emblemBig(rank, previous) {
+  const old = previous ? `<span class="ru-old" aria-hidden="true">${SHARDS.map(([x, y], i) =>
+    `<span class="ru-shard s${i}" style="--x:${x}px;--y:${y}px">${emblemSVG(previous, 130)}</span>`).join('')}
+    <svg class="ru-crack" viewBox="0 0 130 130"><path d="M65 20 L58 48 L70 60 L52 80 L60 110 M70 60 L95 70 L104 92 M58 48 L34 40"/></svg></span>` : '';
+  return `<span class="ru-new">${emblemSVG(rank, 130)}</span>${old}`;
 }
 
 function showOne(p, sound) {
   return new Promise((resolve) => {
     const tier = p.rank.tier;
     const el = document.createElement('div');
-    el.className = `rankup rankup-${tier} ${EPIC.has(tier) ? 'epic' : ''}`;
+    el.className = `rankup rankup-${tier} ${EPIC.has(tier) ? 'epic' : ''} ${p.previous ? 'has-old' : ''}`;
     el.setAttribute('role', 'alertdialog');
     el.setAttribute('aria-label', `Nouveau rang : ${p.rank.name}, ${p.ex.name}`);
     el.style.setProperty('--rc', `var(--rank-${tier})`);
@@ -39,7 +43,7 @@ function showOne(p, sound) {
       ${EPIC.has(tier) ? '<div class="ru-sparks">' + Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + '</div>' : ''}
       <div class="ru-content">
         <div class="ru-kicker">Nouveau rang débloqué</div>
-        <div class="ru-emblem">${emblemBig(p.rank)}</div>
+        <div class="ru-emblem">${emblemBig(p.rank, p.previous)}</div>
         <div class="ru-name">${esc(p.rank.name)}</div>
         <div class="ru-ex">${esc(p.ex.name)}${p.previous ? ` · avant : ${esc(p.previous.name)}` : ''}</div>
         <button type="button" class="btn btn-primary ru-ok">Continuer</button>

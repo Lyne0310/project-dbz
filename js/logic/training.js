@@ -1,5 +1,5 @@
 // Calculs d'entraînement : 1RM estimé, dernières performances, semaine, résumés.
-import { addDays, isoDow, todayIn } from './dates.js?v=330';
+import { addDays, isoDow, todayIn } from './dates.js?v=340';
 
 /** 1RM estimé (formule d'Epley), uniquement pour 1 à 12 répétitions réussies */
 export function e1rm(weight, reps) {
@@ -124,4 +124,29 @@ export function activeSeconds(session, nowMs = Date.now()) {
 export function fmtClock(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return `${h ? `${h}:` : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * Nouveau record personnel ? Compare une série validée aux séances terminées précédentes
+ * du même exercice. Le tout premier essai n'est pas un record (rien à battre).
+ * Retourne null ou { kind: 'e1rm'|'reps', value, prev, weight, reps }.
+ */
+export function personalRecord(set, sessions, sets) {
+  if (!set || !set.done || set.set_type === 'ratee' || !Number(set.reps)) return null;
+  const done = new Set(finishedSessions(sessions).filter((s) => s.id !== set.session_id).map((s) => s.id));
+  const past = sets.filter((x) => done.has(x.session_id) && x.exercise_id === set.exercise_id && x.done && x.set_type !== 'ratee' && Number(x.reps));
+  const w = Number(set.weight_kg) || 0;
+  if (w > 0) {
+    const value = e1rm(w, set.reps);
+    if (value === null) return null;
+    const prevs = past.map((x) => e1rm(x.weight_kg, x.reps)).filter((v) => v !== null);
+    if (!prevs.length) return null;
+    const prev = Math.max(...prevs);
+    return value > prev ? { kind: 'e1rm', value, prev, weight: w, reps: Number(set.reps) } : null;
+  }
+  const prevs = past.filter((x) => !Number(x.weight_kg)).map((x) => Number(x.reps));
+  if (!prevs.length) return null;
+  const prev = Math.max(...prevs);
+  const reps = Number(set.reps);
+  return reps > prev ? { kind: 'reps', value: reps, prev, weight: 0, reps } : null;
 }

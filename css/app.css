@@ -864,3 +864,74 @@ html, body { overflow-x: clip; max-width: 100%; }
 .rankup-ui .ru-kicker { color: #fff; }
 .ru-ok { background: var(--rc) !important; color: #111 !important; box-shadow: 0 8px 26px -8px var(--rc) !important; }
 .rankup-ui .ru-ok { background: #fff !important; color: #1a2340 !important; }
+
+/* ===== v3.4 — emblèmes hexagonaux biseautés ===== */
+.emblem2 { width: var(--s); height: var(--s); flex-shrink: 0; display: inline-grid; place-items: center; animation: pop .5s var(--ease); }
+.emblem-svg { display: block; overflow: visible; }
+.emblem-svg .em-label { font-family: var(--display); font-weight: 800; }
+.emblem-svg .em-shine { transform-box: view-box; animation: emShine 5s ease-in-out infinite; }
+@keyframes emShine { 0%, 72% { transform: translateX(-50px) skewX(-20deg); } 100% { transform: translateX(60px) skewX(-20deg); } }
+.emblem-svg.tier-ssj { filter: drop-shadow(0 0 6px #ffb000); }
+.emblem-svg.tier-ui { filter: drop-shadow(0 0 6px #b9c9ff); }
+.emblem-svg .em-halo { transform-box: fill-box; transform-origin: center; animation: emHalo 2s ease-in-out infinite; }
+@keyframes emHalo { 50% { transform: scale(1.12); opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .emblem-svg *, .emblem2 { animation: none !important; } }
+
+/* Animation de rang : l'ancien emblème se fissure et éclate */
+.ru-emblem { position: relative; width: 130px; height: 130px; }
+.ru-new, .ru-old, .ru-shard { position: absolute; inset: 0; display: block; }
+.rankup.has-old .ru-emblem { animation: none; filter: none; }
+.rankup.has-old .ru-new { animation: ruEmblem .8s .85s cubic-bezier(.2,1.6,.4,1) both; filter: drop-shadow(0 0 24px var(--rc)); }
+.ru-old { animation: ruShake .55s .15s linear both; }
+.ru-crack { position: absolute; inset: 0; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 220; animation: ruCrack .4s .3s ease-out forwards, ruFade .2s .75s forwards; filter: drop-shadow(0 0 4px #fff); }
+.s0 { clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 25%); } .s1 { clip-path: polygon(50% 50%, 100% 25%, 100% 75%); }
+.s2 { clip-path: polygon(50% 50%, 100% 75%, 100% 100%, 50% 100%); } .s3 { clip-path: polygon(50% 50%, 50% 100%, 0 100%, 0 75%); }
+.s4 { clip-path: polygon(50% 50%, 0 75%, 0 25%); } .s5 { clip-path: polygon(50% 50%, 0 25%, 0 0, 50% 0); }
+.ru-shard { animation: ruBurst .6s .75s cubic-bezier(.2,.7,.4,1) forwards; }
+@keyframes ruShake { 0%, 100% { transform: none; } 20% { transform: translate(-3px, 1px) rotate(-2deg); } 40% { transform: translate(3px, -1px) rotate(2deg); } 60% { transform: translate(-2px, -2px); } 80% { transform: translate(2px, 2px) rotate(1deg); } }
+@keyframes ruCrack { to { stroke-dashoffset: 0; } }
+@keyframes ruFade { to { opacity: 0; } }
+@keyframes ruBurst { to { transform: translate(calc(var(--x) * 2.2), calc(var(--y) * 2.2)) rotate(calc(var(--x) * .6deg)) scale(.6); opacity: 0; } }
+.rankup.has-old .ru-name { animation-delay: 1.15s; } .rankup.has-old .ru-ex { animation-delay: 1.3s; } .rankup.has-old .ru-ok { animation-delay: 1.45s; }
+
+/* ===== Animation « nouveau record » : combattant en aura ===== */
+.prup { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden; color: #fff;
+  background: radial-gradient(circle at 50% 42%, #2a1d00 0%, #07060a 70%); animation: ruIn .25s ease both; }
+.prup.out { animation: ruOut .3s ease forwards; }
+.pr-stage { position: absolute; inset: 0; display: grid; place-items: center; animation: prShake .08s linear 11 both, prUp .6s 1.9s var(--ease) forwards; }
+.pr-kicker { position: absolute; top: 16%; left: 0; right: 0; text-align: center; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .06em; color: #ffd21a;
+  text-shadow: 0 0 14px #ff9d00; animation: ruRise .4s .1s var(--ease) both, ruFade .25s 1.55s forwards; }
+.pr-fighter { width: min(78vw, 340px); overflow: visible; }
+.pr-body { fill: #120c00; }
+.pr-aura path { transform-box: fill-box; transform-origin: 50% 70%; }
+.pr-aura .a1 { fill: #ff9d00; opacity: .5; } .pr-aura .a2 { fill: #ffd21a; opacity: .8; } .pr-aura .a3 { fill: #fff6b0; }
+.pr-aura { transform-box: fill-box; transform-origin: 50% 80%; animation: prAuraIn .7s .85s cubic-bezier(.2,1.5,.4,1) both; }
+.pr-aura .a1 { animation: prFlick .18s 1.3s ease-in-out infinite alternate; } .pr-aura .a2 { animation: prFlick .14s 1.3s ease-in-out infinite alternate-reverse; }
+.pr-bolts path { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px #fff6b0); opacity: 0; animation: prBolt .9s 1.05s steps(1) infinite; }
+.pr-bolts path + path { animation-delay: 1.3s; }
+.pr-ground { fill: none; stroke: #6a5a3a; stroke-width: 2; }
+.pr-rocks i { position: absolute; left: calc(20% + var(--i) * 6.5%); bottom: 26%; width: var(--w); height: var(--h); background: #b8a47a; box-shadow: 0 0 6px rgba(255,210,26,.5); border-radius: 2px;
+  animation: prRock 1.8s calc(var(--i) * 70ms) ease-out both; }
+.pr-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: prFlash .5s 1.55s ease-out both; }
+.pr-lines { position: absolute; width: 180vmax; height: 180vmax; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, #111 0deg 1.2deg, transparent 1.2deg 7deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 14%, #000 34%); mask: radial-gradient(circle, transparent 0 14%, #000 34%); animation: prFlash .5s 1.6s ease-out both; }
+.pr-card { position: relative; margin-top: 26vh; display: grid; justify-items: center; gap: 6px; padding: 18px 22px 20px; text-align: center; animation: prCard .55s 1.95s cubic-bezier(.2,1.4,.4,1) both; }
+.pr-banner { font-family: var(--display); font-weight: 800; font-size: clamp(22px, 7vw, 36px); white-space: nowrap; text-transform: uppercase; letter-spacing: .03em; color: #1a1200; background: #ffd21a;
+  padding: 4px 16px; transform: rotate(-5deg); box-shadow: 6px 6px 0 #000; }
+.pr-ex { margin-top: 10px; color: rgba(255,255,255,.8); font-size: 15px; }
+.pr-val { font-family: var(--display); font-weight: 800; font-size: clamp(38px, 12vw, 60px); line-height: 1; text-shadow: 0 0 20px #ffb000; }
+.pr-gain { font-weight: 700; color: #3bff9e; font-size: 15px; }
+.pr-ok { margin-top: 12px; background: #ffd21a; color: #1a1200; border-color: #ffd21a; }
+@keyframes prShake { 0% { transform: translate(0, 0); } 25% { transform: translate(-4px, 2px); } 50% { transform: translate(3px, -3px); } 75% { transform: translate(-2px, -1px); } 100% { transform: translate(0, 0); } }
+@keyframes prUp { to { transform: translateY(-22vh) scale(.75); opacity: .5; } }
+@keyframes prAuraIn { from { transform: scale(.15); opacity: 0; } }
+@keyframes prFlick { to { transform: scale(1.04, 1.1); } }
+@keyframes prBolt { 0%, 55% { opacity: 0; } 60%, 75% { opacity: 1; } 80% { opacity: 0; } 88% { opacity: 1; } }
+@keyframes prRock { 0% { transform: none; opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(calc(-18vh - var(--i) * 1.5vh)) rotate(calc(var(--i) * 40deg)); opacity: 0; } }
+@keyframes prFlash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes prCard { from { transform: scale(.3); opacity: 0; } }
+.prup.reduced *, .prup.reduced { animation: none !important; }
+.prup.reduced .pr-kicker, .prup.reduced .pr-flash, .prup.reduced .pr-lines, .prup.reduced .pr-rocks { display: none; }
+.prup.reduced .pr-stage { transform: translateY(-22vh) scale(.75); opacity: .5; }
+@media (prefers-reduced-motion: reduce) { .ru-old { display: none; } .rankup.has-old .ru-new { animation: none; } }

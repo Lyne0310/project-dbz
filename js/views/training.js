@@ -1,13 +1,14 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js?v=330';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=330';
-import { celebrate } from '../components/rank-up.js?v=330';
-import { icon } from '../core/icons.js?v=330';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=330';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=330';
-import { lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=330';
-import { formatShort } from '../logic/dates.js?v=330';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=330';
+import * as api from '../data/api.js?v=340';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=340';
+import { celebrate } from '../components/rank-up.js?v=340';
+import { showPR } from '../components/pr-up.js?v=340';
+import { icon } from '../core/icons.js?v=340';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=340';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=340';
+import { personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=340';
+import { formatShort } from '../logic/dates.js?v=340';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=340';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };
@@ -455,6 +456,22 @@ async function checkRanksLive(live, removed) {
   } catch { /* le rang sera recalculé en fin de séance */ }
 }
 
+/** Animation « nouveau record » : une seule fois par exercice et par séance */
+async function maybePR(live, set) {
+  try {
+    const key = `dbz.pr.${live.id}`;
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch { /* ignore */ }
+    if (seen.includes(set.exercise_id)) return;
+    const pr = personalRecord(set, state.sessions, state.sets);
+    if (!pr) return;
+    seen.push(set.exercise_id);
+    try { localStorage.setItem(key, JSON.stringify(seen)); } catch { /* ignore */ }
+    const name = set.exercise_name || getExercise(set.exercise_id)?.name || 'Exercice';
+    await showPR(pr, name, { sound: !!state.profile?.rank_sound });
+  } catch { /* l'animation est facultative */ }
+}
+
 function bindLive(view, live) {
   view.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', async () => {
     const e = getExercise(b.dataset.detail);
@@ -515,6 +532,7 @@ function bindLive(view, live) {
       if (cur.done) btn.classList.add('pop');
       updateDoneCount(view, live);
       await saveSet(id, patch, btn);
+      if (cur.done) await maybePR(live, cur);
       checkRanksLive(live, !cur.done);
     });
     row.querySelector('[data-del]').addEventListener('click', async () => {

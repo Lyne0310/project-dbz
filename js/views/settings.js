@@ -1,14 +1,15 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
-import * as api from '../data/api.js?v=330';
-import { state, emit, today, subscribe } from '../core/store.js?v=330';
-import { icon } from '../core/icons.js?v=330';
-import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=330';
-import { THEMES, getTheme } from '../theme/themes.js?v=330';
-import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=330';
-import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=330';
-import { celebrate } from '../components/rank-up.js?v=330';
-import { RANKS } from '../logic/ranks.js?v=330';
-import { APP_VERSION } from '../config.js?v=330';
+import { showPR } from '../components/pr-up.js?v=340';
+import * as api from '../data/api.js?v=340';
+import { state, emit, today, subscribe } from '../core/store.js?v=340';
+import { icon } from '../core/icons.js?v=340';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=340';
+import { THEMES, getTheme } from '../theme/themes.js?v=340';
+import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=340';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=340';
+import { celebrate } from '../components/rank-up.js?v=340';
+import { RANKS } from '../logic/ranks.js?v=340';
+import { APP_VERSION } from '../config.js?v=340';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],
@@ -224,12 +225,12 @@ function renderAppearance(host) {
         </div>
       </div>
       <div class="row-setting">
-        <div class="rs-text"><span class="rs-title">Son lors d’un nouveau rang</span><span class="rs-desc">Effet sonore pendant l’animation de déblocage.</span></div>
-        <label class="switch"><input type="checkbox" data-rank-sound ${state.profile?.rank_sound ? 'checked' : ''} aria-label="Son lors d’un nouveau rang"><span></span></label>
+        <div class="rs-text"><span class="rs-title">Son des animations</span><span class="rs-desc">Effet sonore lors d’un nouveau rang ou d’un nouveau record.</span></div>
+        <label class="switch"><input type="checkbox" data-rank-sound ${state.profile?.rank_sound ? 'checked' : ''} aria-label="Son des animations"><span></span></label>
       </div>
       <div class="row-setting">
         <div class="rs-text"><span class="rs-title">Aperçu des animations</span><span class="rs-desc">Sans rien débloquer.</span></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-preview="8">Or</button><button type="button" class="btn btn-ghost btn-sm" data-preview="19">Super Saiyan</button><button type="button" class="btn btn-ghost btn-sm" data-preview="20">Ultra Instinct</button></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" data-preview="8">Or</button><button type="button" class="btn btn-ghost btn-sm" data-preview="19">Super Saiyan</button><button type="button" class="btn btn-ghost btn-sm" data-preview="20">Ultra Instinct</button><button type="button" class="btn btn-ghost btn-sm" data-preview-pr>Record</button></div>
       </div>
       <div class="theme-grid" style="margin-top:14px">
         ${THEMES.map((t) => `
@@ -248,6 +249,9 @@ function renderAppearance(host) {
   host.querySelector('[data-rank-sound]').addEventListener('change', async (e) => {
     try { state.profile = await api.updateProfile({ rank_sound: e.target.checked }); emit('profile'); }
     catch (err) { e.target.checked = !e.target.checked; toast(errorMessage(err), 'error'); }
+  });
+  host.querySelector('[data-preview-pr]')?.addEventListener('click', () => {
+    showPR({ kind: 'e1rm', value: 122.5, prev: 118.3, weight: 105, reps: 5 }, 'Aperçu — Développé couché', { sound: !!state.profile?.rank_sound });
   });
   host.querySelectorAll('[data-preview]').forEach((b) => b.addEventListener('click', () => {
     const rank = RANKS[Number(b.dataset.preview)];

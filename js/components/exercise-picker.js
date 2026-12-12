@@ -1,9 +1,9 @@
 // Sélecteur d'exercices (recherche + filtres sport / muscle) et fiche exercice.
-import { icon } from '../core/icons.js?v=340';
-import { esc, openModal, toast, errorMessage, confirmDialog } from '../core/dom.js?v=340';
-import * as api from '../data/api.js?v=340';
-import { state } from '../core/store.js?v=340';
-import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl, hasCustomPhoto, setCustomPhotos } from '../logic/exercises.js?v=340';
+import { icon } from '../core/icons.js?v=350';
+import { esc, openModal, toast, errorMessage, confirmDialog } from '../core/dom.js?v=350';
+import * as api from '../data/api.js?v=350';
+import { state } from '../core/store.js?v=350';
+import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl, hasCustomPhoto, setCustomPhotos } from '../logic/exercises.js?v=350';
 
 const LIMIT = 60;
 

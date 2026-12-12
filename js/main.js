@@ -1,16 +1,16 @@
-import { bootTheme, applyTheme } from './theme/theme-manager.js?v=340';
-import * as api from './data/api.js?v=340';
-import { state, loadAll, subscribe, xpTotal, reset } from './core/store.js?v=340';
-import { icon } from './core/icons.js?v=340';
-import { esc, errorMessage } from './core/dom.js?v=340';
-import { levelProgress } from './logic/xp.js?v=340';
-import { renderAuth, renderSetup } from './views/auth.js?v=340';
-import * as home from './views/home.js?v=340';
-import * as training from './views/training.js?v=340';
-import { activeSeconds, fmtClock } from './logic/training.js?v=340';
-import * as nutrition from './views/nutrition.js?v=340';
-import * as progress from './views/progress.js?v=340';
-import * as settings from './views/settings.js?v=340';
+import { bootTheme, applyTheme } from './theme/theme-manager.js?v=350';
+import * as api from './data/api.js?v=350';
+import { state, loadAll, subscribe, xpTotal, reset } from './core/store.js?v=350';
+import { icon } from './core/icons.js?v=350';
+import { esc, errorMessage } from './core/dom.js?v=350';
+import { levelProgress } from './logic/xp.js?v=350';
+import { renderAuth, renderSetup } from './views/auth.js?v=350';
+import * as home from './views/home.js?v=350';
+import * as training from './views/training.js?v=350';
+import { activeSeconds, fmtClock } from './logic/training.js?v=350';
+import * as nutrition from './views/nutrition.js?v=350';
+import * as progress from './views/progress.js?v=350';
+import * as settings from './views/settings.js?v=350';
 
 bootTheme();
 

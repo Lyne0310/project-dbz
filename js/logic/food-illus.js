@@ -2,7 +2,7 @@
 // possible), sinon d'après la catégorie CIQUAL. Les produits de marque gardent la
 // photo de leur emballage quand Open Food Facts en fournit une.
 const BY_NAME = [
-  [/\b(oeuf|œuf)/, '🥚'], [/poulet|dinde|volaille|chapon|pintade/, '🍗'], [/\bboeuf|steak|veau|bavette|entrecôte|rumsteck|faux-filet|hamburger|haché/, '🥩'],
+  [/(^|[\s,(])(oeuf|œuf)/, '🥚'], [/poulet|dinde|volaille|chapon|pintade/, '🍗'], [/\bboeuf|bœuf|steak|veau|bavette|entrecôte|rumsteck|faux-filet|hamburger|haché/, '🥩'],
   [/porc|jambon|lardon|bacon|saucisse|chipolata|merguez|saucisson|chorizo|rillette|pâté|boudin/, '🥓'], [/agneau|mouton|gigot/, '🍖'],
   [/saumon|thon|cabillaud|colin|merlu|sardine|maquereau|truite|poisson|lieu|sole|bar\b|dorade|hareng|anchois|surimi/, '🐟'],
   [/crevette|gambas|langoustine|homard|crabe/, '🦐'], [/moule|huître|coquille|calamar|poulpe|seiche/, '🦪'],

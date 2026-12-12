@@ -1,5 +1,5 @@
 // Animation « nouveau record » : le sol tremble, l'aura du combattant jaillit, flash, puis la carte du record.
-import { esc, prefersReducedMotion } from '../core/dom.js?v=340';
+import { esc, prefersReducedMotion } from '../core/dom.js?v=350';
 
 const fmt = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 

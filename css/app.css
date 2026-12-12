@@ -935,3 +935,44 @@ html, body { overflow-x: clip; max-width: 100%; }
 .prup.reduced .pr-kicker, .prup.reduced .pr-flash, .prup.reduced .pr-lines, .prup.reduced .pr-rocks { display: none; }
 .prup.reduced .pr-stage { transform: translateY(-22vh) scale(.75); opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .ru-old { display: none; } .rankup.has-old .ru-new { animation: none; } }
+
+/* ===== v3.5 — Journal nutrition : anneaux ===== */
+.rings { display: flex; align-items: center; gap: 14px; justify-content: center; }
+.ring { display: block; overflow: visible; }
+.ring-track { fill: none; stroke: color-mix(in srgb, var(--text) 10%, transparent); }
+.ring-fill { fill: none; stroke-linecap: round; animation: ringIn .9s var(--ease) both; transition: stroke-dashoffset .6s var(--ease); }
+.ring-extra { animation-delay: .5s; }
+@keyframes ringIn { from { stroke-dashoffset: var(--c); } }
+.kcal-ring { position: relative; width: 148px; height: 148px; flex-shrink: 0; }
+.kcal-ring .ring { width: 100%; height: 100%; }
+.ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 1px; }
+.ring-big { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-goal { font-size: 12px; color: var(--muted); }
+.ring-left { font-size: 12px; font-weight: 700; color: #22c55e; margin-top: 2px; }
+.ring-left.over { color: var(--danger); }
+.macro-rings { display: grid; gap: 10px; min-width: 0; flex: 0 1 auto; }
+.macro-ring { display: flex; align-items: center; gap: 10px; }
+.macro-ring .ring { width: 40px; height: 40px; flex-shrink: 0; }
+.macro-ring > div { min-width: 0; }
+@media (max-width: 340px) { .rings { flex-wrap: wrap; } }
+.mr-label { font-weight: 700; font-size: 13.5px; }
+.mr-val { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mr-val b { color: var(--text); }
+.mr-sub.over { font-size: 11.5px; font-weight: 700; color: var(--danger); }
+.meal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.meal-tile { border-radius: 16px; background: var(--surface); border: 1px solid var(--border); padding: 12px; display: grid; gap: 10px; min-width: 0; text-align: left; color: var(--text); font: inherit; }
+.meal-tile.open { grid-column: 1 / -1; }
+.meal-tile.empty { border-style: dashed; background: transparent; cursor: pointer; place-items: center; text-align: center; gap: 4px; min-height: 78px; color: var(--muted); font-weight: 650; }
+.meal-tile.empty:hover { background: var(--hover); color: var(--text); }
+.mt-add { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; }
+.mt-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; width: 100%; min-width: 0; }
+.mt-emo { font-size: 24px; line-height: 1; }
+.mt-text { display: grid; min-width: 0; }
+.mt-title { font-weight: 750; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-macros { grid-column: 2 / 3; grid-row: 2; font-size: 12px; color: var(--muted); }
+.mt-chev { color: var(--muted); grid-column: 3; grid-row: 1; }
+.meal-tile .food-item { display: flex; align-items: center; gap: 10px; }
+.fi-emo { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 18px; }
+.meal-tile .food-main { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .ring-fill { animation: none; } }

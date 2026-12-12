@@ -1,7 +1,7 @@
 // Classement par exercice : 21 rangs, de Bronze 1 à Ultra Instinct.
 // Seuil = référence (homme 90 kg, 18–29 ans) × coef. poids × coef. sexe × coef. âge × multiplicateur du rang.
 // Les coefficients sont des paramètres de calibration du classement, pas des standards biologiques.
-import { e1rm, finishedSessions } from './training.js?v=340';
+import { e1rm, finishedSessions } from './training.js?v=350';
 
 // Échelle exigeante (v2) : Or 3 = 1,20 × la référence, Ultra Instinct = 3,00 ×
 export const MAX_LEVEL = 20;

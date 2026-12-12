@@ -1,5 +1,5 @@
 // Calculs d'entraînement : 1RM estimé, dernières performances, semaine, résumés.
-import { addDays, isoDow, todayIn } from './dates.js?v=340';
+import { addDays, isoDow, todayIn } from './dates.js?v=350';
 
 /** 1RM estimé (formule d'Epley), uniquement pour 1 à 12 répétitions réussies */
 export function e1rm(weight, reps) {

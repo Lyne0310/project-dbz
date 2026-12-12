@@ -1,15 +1,15 @@
 // PARAMÈTRES — profil, apparence & thèmes, confidentialité, compte
-import { showPR } from '../components/pr-up.js?v=340';
-import * as api from '../data/api.js?v=340';
-import { state, emit, today, subscribe } from '../core/store.js?v=340';
-import { icon } from '../core/icons.js?v=340';
-import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=340';
-import { THEMES, getTheme } from '../theme/themes.js?v=340';
-import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=340';
-import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=340';
-import { celebrate } from '../components/rank-up.js?v=340';
-import { RANKS } from '../logic/ranks.js?v=340';
-import { APP_VERSION } from '../config.js?v=340';
+import { showPR } from '../components/pr-up.js?v=350';
+import * as api from '../data/api.js?v=350';
+import { state, emit, today, subscribe } from '../core/store.js?v=350';
+import { icon } from '../core/icons.js?v=350';
+import { esc, toast, confirmDialog, openModal, errorMessage, enhancePasswordFields } from '../core/dom.js?v=350';
+import { THEMES, getTheme } from '../theme/themes.js?v=350';
+import { applyTheme, currentTheme } from '../theme/theme-manager.js?v=350';
+import { ageFromBirthDate, WEEKDAYS } from '../logic/dates.js?v=350';
+import { celebrate } from '../components/rank-up.js?v=350';
+import { RANKS } from '../logic/ranks.js?v=350';
+import { APP_VERSION } from '../config.js?v=350';
 
 const OPTS = {
   sex: [['femme', 'Femme'], ['homme', 'Homme'], ['autre', 'Autre / ne pas préciser']],

@@ -1,6 +1,6 @@
 // Graphique en courbe SVG, responsive, couleurs du thème.
-import { esc } from '../core/dom.js?v=340';
-import { formatDayMonth, diffDays } from '../logic/dates.js?v=340';
+import { esc } from '../core/dom.js?v=350';
+import { formatDayMonth, diffDays } from '../logic/dates.js?v=350';
 
 /**
  * series : [{ label, color?, points: [{ day: 'AAAA-MM-JJ', value }] }]

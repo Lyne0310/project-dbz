@@ -1,14 +1,14 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js?v=340';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=340';
-import { celebrate } from '../components/rank-up.js?v=340';
-import { showPR } from '../components/pr-up.js?v=340';
-import { icon } from '../core/icons.js?v=340';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=340';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=340';
-import { personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=340';
-import { formatShort } from '../logic/dates.js?v=340';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=340';
+import * as api from '../data/api.js?v=350';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=350';
+import { celebrate } from '../components/rank-up.js?v=350';
+import { showPR } from '../components/pr-up.js?v=350';
+import { icon } from '../core/icons.js?v=350';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=350';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=350';
+import { personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=350';
+import { formatShort } from '../logic/dates.js?v=350';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=350';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };

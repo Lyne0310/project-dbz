@@ -1,13 +1,13 @@
 // NUTRITION — journal alimentaire, jauges, besoins journaliers, eau
-import * as api from '../data/api.js?v=340';
-import { state, subscribe, emit, today } from '../core/store.js?v=340';
-import { icon } from '../core/icons.js?v=340';
-import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=340';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=340';
-import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=340';
-import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=340';
-import { foodEmoji } from '../logic/food-illus.js?v=340';
-import { renderWaterCard } from '../components/water.js?v=340';
+import * as api from '../data/api.js?v=350';
+import { state, subscribe, emit, today } from '../core/store.js?v=350';
+import { icon } from '../core/icons.js?v=350';
+import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=350';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=350';
+import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=350';
+import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=350';
+import { foodEmoji } from '../logic/food-illus.js?v=350';
+import { renderWaterCard } from '../components/water.js?v=350';
 
 let sub = 'journal';
 let day = null;
@@ -37,17 +37,44 @@ async function loadDay(d) {
   state.foodDay = d;
 }
 
-function gaugeRow(label, consumed, goal, unit, key) {
+const MEAL_EMOJI = { petit_dejeuner: '☕', dejeuner: '🍽️', collation: '🍎', diner: '🍲' };
+const MACRO_COLORS = { protein: '#5aa9ff', carbs: '#ffc94a', fat: '#ff6fa8' };
+const openMeals = new Set();
+
+/** Anneau de progression : un tour = l'objectif ; au-delà, l'anneau passe au rouge et repart pour l'excédent */
+function ringSVG(consumed, goal, { r, w, color }) {
+  const c = 2 * Math.PI * r;
+  const ratio = goal ? consumed / goal : 0;
+  const first = Math.min(1, ratio), extra = Math.max(0, Math.min(1, ratio - 1));
+  const over = ratio > 1;
+  return `<svg class="ring" viewBox="${-r - w} ${-r - w} ${2 * (r + w)} ${2 * (r + w)}" aria-hidden="true">
+    <circle r="${r}" class="ring-track" stroke-width="${w}"/>
+    <circle r="${r}" class="ring-fill" stroke="${over ? 'var(--danger, #ff4d5e)' : color}" stroke-width="${w}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - first)}" transform="rotate(-90)" style="--c:${c}"/>
+    ${extra ? `<circle r="${r}" class="ring-fill ring-extra" stroke="#ff9aa5" stroke-width="${w}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - extra)}" transform="rotate(-90)" style="--c:${c}"/>` : ''}
+  </svg>`;
+}
+
+const fmtN = (v, unit) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: unit === 'kcal' ? 0 : 1 });
+
+function kcalRing(consumed, goal) {
   const g = gauge(consumed, goal);
-  const fmt = (v) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: unit === 'kcal' ? 0 : 1 });
-  return `
-    <div class="gauge ${g.over ? 'over' : ''}" data-gauge="${key}">
-      <div class="gauge-top"><span class="gauge-label">${label}</span><span class="gauge-val"><b data-consumed>${fmt(consumed)}</b> / ${fmt(goal)} ${unit}</span></div>
-      <div class="gauge-bar" role="meter" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${consumed}" aria-label="${label}">
-        <i class="gauge-fill" style="width:${g.fill}%"></i><span class="gauge-marker" style="left:${g.marker}%" title="Objectif"></span>
-      </div>
-      <div class="gauge-sub">${g.over ? `${icon('info', 13, 'inline-ic')} Objectif dépassé de <b>${fmt(-g.remaining)} ${unit}</b>` : `Reste <b data-remaining>${fmt(g.remaining)} ${unit}</b>`} · ${g.pct} %</div>
-    </div>`;
+  return `<div class="gauge kcal-ring ${g.over ? 'over' : ''}" data-gauge="kcal" role="meter" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${consumed}" aria-label="Calories">
+    ${ringSVG(consumed, goal, { r: 62, w: 13, color: 'var(--accent)' })}
+    <div class="ring-center">
+      <b class="ring-big" data-consumed>${fmtN(consumed, 'kcal')}</b>
+      <span class="ring-goal">/ ${fmtN(goal, 'kcal')} kcal</span>
+      ${g.over ? `<span class="ring-left over">Dépassé de ${fmtN(-g.remaining, 'kcal')}</span><span class="sr-only">Objectif dépassé</span>` : `<span class="ring-left" data-remaining>${fmtN(g.remaining, 'kcal')} restantes</span>`}
+    </div>
+  </div>`;
+}
+
+function macroRing(label, consumed, goal, key) {
+  const g = gauge(consumed, goal);
+  return `<div class="gauge macro-ring ${g.over ? 'over' : ''}" data-gauge="${key}" role="meter" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${consumed}" aria-label="${label}">
+    ${ringSVG(consumed, goal, { r: 17, w: 5.5, color: MACRO_COLORS[key] })}
+    <div><div class="mr-label">${label}</div><div class="mr-val"><b data-consumed>${fmtN(consumed, 'g')}</b> / ${fmtN(goal, 'g')} g</div>
+    ${g.over ? `<div class="mr-sub over">+${fmtN(-g.remaining, 'g')} g</div>` : ''}</div>
+  </div>`;
 }
 
 function paintJournal(body) {
@@ -63,10 +90,10 @@ function paintJournal(body) {
           <button class="icon-btn" data-day="1" aria-label="Jour suivant" ${day >= t ? 'disabled' : ''}>${icon('right', 18)}</button>
         </div>
       </div>
-      <div data-gauges><div class="skeleton" style="height:180px"></div></div>
+      <div data-gauges><div class="skeleton" style="height:160px"></div></div>
     </div>
     <div class="home-layout">
-      <div class="stack" data-meals></div>
+      <div class="meal-grid" data-meals></div>
       <section data-water></section>
     </div>`;
   body.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => {
@@ -86,11 +113,13 @@ function paintJournal(body) {
     g.innerHTML = needs.missing
       ? `<div class="inline-empty">${icon('info', 15)}<span>Complétez votre profil (${esc(needs.missing.join(', '))}) pour afficher vos objectifs. <a href="#/parametres">Paramètres</a></span></div>
          <div class="mini-stats" style="margin-top:12px"><div class="mini-stat"><div class="ms-v">${tot.kcal}</div><div class="ms-l">kcal consommées</div></div><div class="mini-stat"><div class="ms-v">${tot.protein} g</div><div class="ms-l">protéines</div></div></div>`
-      : `<div class="gauges">
-          ${gaugeRow('Calories', tot.kcal, needs.kcal, 'kcal', 'kcal')}
-          ${gaugeRow('Protéines', tot.protein, needs.protein, 'g', 'protein')}
-          ${gaugeRow('Glucides', tot.carbs, needs.carbs, 'g', 'carbs')}
-          ${gaugeRow('Lipides', tot.fat, needs.fat, 'g', 'fat')}
+      : `<div class="rings">
+          ${kcalRing(tot.kcal, needs.kcal)}
+          <div class="macro-rings">
+            ${macroRing('Protéines', tot.protein, needs.protein, 'protein')}
+            ${macroRing('Glucides', tot.carbs, needs.carbs, 'carbs')}
+            ${macroRing('Lipides', tot.fat, needs.fat, 'fat')}
+          </div>
         </div>`;
     paintMeals(body.querySelector('[data-meals]'), body);
   }).catch((e) => {
@@ -101,24 +130,38 @@ function paintJournal(body) {
 function paintMeals(host, body) {
   host.innerHTML = MEALS.map((m) => {
     const items = state.foodLogs.filter((f) => f.meal === m.id);
+    if (!items.length) {
+      return `<button type="button" class="meal-tile empty" data-meal="${m.id}" data-add-food="${m.id}">
+        <span class="mt-emo" aria-hidden="true">${MEAL_EMOJI[m.id]}</span><span class="mt-add">${icon('plus', 15)} ${esc(m.label)}</span></button>`;
+    }
     const tot = totals(items);
+    const open = openMeals.has(m.id);
     return `
-      <div class="card meal-card" data-meal="${m.id}">
-        <div class="card-head" style="margin-bottom:${items.length ? 10 : 4}px">
-          <h3 class="card-title">${esc(m.label)}</h3>
-          <span class="card-sub">${tot.kcal ? `${tot.kcal} kcal · P ${tot.protein} g` : ''}</span>
-        </div>
-        ${items.length ? `<ul class="food-list">${items.map((f) => {
+      <div class="meal-tile ${open ? 'open' : ''}" data-meal="${m.id}">
+        <button type="button" class="mt-head" data-toggle-meal="${m.id}" aria-expanded="${open}">
+          <span class="mt-emo" aria-hidden="true">${MEAL_EMOJI[m.id]}</span>
+          <span class="mt-text"><span class="mt-title">${esc(m.label)}</span>
+          <span class="mt-sub">${tot.kcal} kcal · ${items.length} aliment${items.length > 1 ? 's' : ''}</span></span>
+          ${open ? `<span class="mt-macros">P ${tot.protein} · G ${tot.carbs} · L ${tot.fat}</span>` : ''}
+          <span class="mt-chev" aria-hidden="true">${icon(open ? 'up' : 'down', 16)}</span>
+        </button>
+        ${open ? `<ul class="food-list">${items.map((f) => {
           const n = nutrientsOf(f);
           return `<li class="food-item" data-food="${f.id}" tabindex="0" role="button" aria-label="Modifier ${esc(f.name)}">
+            <span class="fi-emo" aria-hidden="true">${foodEmoji(f)}</span>
             <div class="food-main"><div class="food-name">${esc(f.name)}${f.brand ? ` <span class="muted">· ${esc(f.brand)}</span>` : ''}</div>
               <div class="food-meta">${Number(f.quantity).toLocaleString('fr-FR')} ${esc(UNITS[f.unit])}${f.unit === 'unite' ? ` (${Number(f.unit_grams).toLocaleString('fr-FR')} g/u)` : ''} · P ${n.protein} · G ${n.carbs} · L ${n.fat}</div></div>
             <b class="food-kcal">${n.kcal}<small> kcal</small></b>
           </li>`;
-        }).join('')}</ul>` : ''}
-        <button class="btn btn-ghost btn-sm" data-add-food="${m.id}">${icon('plus', 15)} Ajouter un aliment</button>
+        }).join('')}</ul>
+        <button class="btn btn-ghost btn-sm" data-add-food="${m.id}">${icon('plus', 15)} Ajouter un aliment</button>` : ''}
       </div>`;
   }).join('');
+  host.querySelectorAll('[data-toggle-meal]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.toggleMeal;
+    if (openMeals.has(id)) openMeals.delete(id); else openMeals.add(id);
+    paintMeals(host, body);
+  }));
   host.querySelectorAll('[data-add-food]').forEach((b) => b.addEventListener('click', () => addFoodFlow(b.dataset.addFood, body)));
   host.querySelectorAll('[data-food]').forEach((li) => {
     const open = () => editEntry(state.foodLogs.find((f) => f.id === li.dataset.food), body);
@@ -247,6 +290,7 @@ async function addFoodFlow(meal, body) {
   try {
     const row = await api.addFoodLog({ ...entry, day });
     state.foodLogs = [...state.foodLogs, row];
+    openMeals.add(row.meal);
     state.recentFoods = [row, ...(state.recentFoods || [])];
     emit('food');
     toast(`${row.name} ajouté`, 'success', 1800);
@@ -341,6 +385,7 @@ async function editEntry(entry, body) {
     } else {
       const row = await api.updateFoodLog(entry.id, { meal: res.meal, quantity: res.quantity, unit: res.unit, unit_grams: res.unit_grams });
       state.foodLogs = state.foodLogs.map((f) => (f.id === entry.id ? row : f));
+      openMeals.add(row.meal);
     }
     emit('food');
   } catch (e) { toast(errorMessage(e), 'error'); }

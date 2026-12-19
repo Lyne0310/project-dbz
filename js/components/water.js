@@ -1,8 +1,8 @@
 // Suivi de l'eau (raccourcis 250 ml → 1 L + quantité personnalisée)
-import * as api from '../data/api.js?v=371';
-import { state, emit, today, reloadGamification } from '../core/store.js?v=371';
-import { icon } from '../core/icons.js?v=371';
-import { toast, openModal, errorMessage, fmtLiters, floatReward } from '../core/dom.js?v=371';
+import * as api from '../data/api.js?v=380';
+import { state, emit, today, reloadGamification } from '../core/store.js?v=380';
+import { icon } from '../core/icons.js?v=380';
+import { toast, openModal, errorMessage, fmtLiters, floatReward } from '../core/dom.js?v=380';
 
 export function ringSVG(pct, label, size = 64) {
   const r = 26, c = 2 * Math.PI * r;

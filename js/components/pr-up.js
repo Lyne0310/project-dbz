@@ -1,86 +1,111 @@
-// Animation « nouveau record » : le sol tremble, l'aura du combattant jaillit, flash, puis la carte du record.
-import { esc, prefersReducedMotion } from '../core/dom.js?v=371';
+// Animation « nouveau record » : compteur qui défile de l'ancien au nouveau record, puis tampon « Nouveau record ».
+import { esc, prefersReducedMotion } from '../core/dom.js?v=380';
 
 const fmt = (n) => Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+const round1 = (n) => Math.round(n * 10) / 10;
 
-const AURA = 'M0-70 L10-42 L24-62 L22-30 L42-44 L32-14 L52-10 L34 8 L46 28 L24 24 L26 48 L10 34 L0 56 L-10 34 L-26 48 L-24 24 L-46 28 L-34 8 L-52-10 L-32-14 L-42-44 L-22-30 L-24-62 L-10-42 Z';
-// Combattant original en posture de concentration (poings serrés, jambes écartées)
-const FIGHTER = `<circle cx="0" cy="-44" r="10"/>
-  <path d="M-19-31 L19-31 L14 6 L-14 6 Z"/>
-  <path d="M-19-30 L-32-8 L-27 6 L-21 4 L-24-9 L-13-24 Z M19-30 L32-8 L27 6 L21 4 L24-9 L13-24 Z"/>
-  <circle cx="-25" cy="8" r="5"/><circle cx="25" cy="8" r="5"/>
-  <path d="M-14 5 L-26 50 L-16 50 L0 16 L16 50 L26 50 L14 5 Z"/>`;
+let audio = null;
+function ctx() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); return audio; } catch { return null; }
+}
+function tick(c) {
+  const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.type = 'square'; o.frequency.value = 1800;
+  g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.04);
+}
+function stamp(c) {
+  const t = c.currentTime;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.25);
+  g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32);
+  [523, 659, 784, 1047].forEach((f, i) => {
+    const x = c.createOscillator(), y = c.createGain(), s = t + 0.12 + i * 0.06;
+    x.type = 'triangle'; x.frequency.value = f;
+    y.gain.setValueAtTime(0.0001, s); y.gain.exponentialRampToValueAtTime(0.14, s + 0.02); y.gain.exponentialRampToValueAtTime(0.0001, s + 0.55);
+    x.connect(y).connect(c.destination); x.start(s); x.stop(s + 0.6);
+  });
+}
 
-function playSound() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const t0 = ctx.currentTime;
-    // Montée en puissance
-    const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = 'sawtooth'; o.frequency.setValueAtTime(90, t0); o.frequency.exponentialRampToValueAtTime(700, t0 + 1.5);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
-    o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 1.65);
-    // Accord final
-    [523, 659, 784, 1047].forEach((f, i) => {
-      const x = ctx.createOscillator(); const y = ctx.createGain();
-      x.type = 'triangle'; x.frequency.value = f;
-      const t = t0 + 1.65 + i * 0.07;
-      y.gain.setValueAtTime(0.0001, t); y.gain.exponentialRampToValueAtTime(0.16, t + 0.02); y.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-      x.connect(y).connect(ctx.destination); x.start(t); x.stop(t + 0.65);
-    });
-    setTimeout(() => ctx.close(), 3200);
-  } catch { /* son indisponible */ }
+/** Chiffres du compteur : une tuile par caractère ; celles qui changent basculent */
+function paintDigits(host, text, before) {
+  const chars = [...text];
+  while (host.children.length < chars.length) host.appendChild(Object.assign(document.createElement('span'), { className: 'pr-tile' }));
+  while (host.children.length > chars.length) host.lastChild.remove();
+  chars.forEach((ch, i) => {
+    const el = host.children[i];
+    el.classList.toggle('sep', !/\d/.test(ch));
+    if (el.textContent !== ch) {
+      el.textContent = ch;
+      el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip');
+    }
+    if (before != null) el.classList.toggle('new', before[i] !== ch);
+  });
 }
 
 /** pr = résultat de personalRecord(), exName = nom de l'exercice */
 export function showPR(pr, exName, { sound = false } = {}) {
   return new Promise((resolve) => {
     const reduced = prefersReducedMotion();
-    const main = pr.kind === 'reps' ? `${pr.reps} reps` : `${fmt(pr.weight)} kg × ${pr.reps}`;
-    const gain = pr.kind === 'reps'
-      ? `+${pr.value - pr.prev} rep${pr.value - pr.prev > 1 ? 's' : ''} (avant : ${pr.prev})`
-      : `1RM estimé ${fmt(pr.value)} kg · +${fmt(Math.round((pr.value - pr.prev) * 10) / 10)} kg`;
+    const reps = pr.kind === 'reps';
+    const from = reps ? pr.prev : round1(pr.prev);
+    const to = reps ? pr.value : round1(pr.value);
+    const gain = round1(to - from);
+    const unit = reps ? 'reps' : 'kg';
+    const label = reps ? 'Répétitions' : '1RM estimé';
+    const detail = reps ? `Avant : ${pr.prev} reps` : `Série : ${fmt(pr.weight)} kg × ${pr.reps}`;
     const el = document.createElement('div');
     el.className = `prup${reduced ? ' reduced' : ''}`;
     el.setAttribute('role', 'alertdialog');
-    el.setAttribute('aria-label', `Nouveau record : ${exName}, ${main}`);
+    el.setAttribute('aria-label', `Nouveau record : ${exName}, ${fmt(to)} ${unit}`);
     el.innerHTML = `
-      <div class="pr-stage">
-        <div class="pr-kicker">Ta puissance augmente…</div>
-        <div class="pr-rocks">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i};--w:${7 + (i * 3) % 5 * 1.5}px;--h:${6 + (i * 7) % 5 * 1.5}px"></i>`).join('')}</div>
-        <svg class="pr-fighter" viewBox="-80 -86 160 150" aria-hidden="true">
-          <g class="pr-aura">
-            <path class="a1" d="${AURA}" transform="translate(0 -6) scale(1.35)"/>
-            <path class="a2" d="${AURA}" transform="translate(0 -6) scale(1.05)"/>
-            <path class="a3" d="${AURA}" transform="translate(0 -6) scale(.72)"/>
-          </g>
-          <g class="pr-bolts"><path d="M-66-46 L-50-28 L-60-22 L-44 0"/><path d="M64-40 L50-24 L60-18 L46 6"/></g>
-          <g class="pr-body">${FIGHTER}</g>
-          <path class="pr-ground" d="M-70 52 L-26 49 L-10 56 L10 47 L70 52"/>
-        </svg>
-      </div>
-      <div class="pr-flash"></div><div class="pr-lines"></div>
-      <div class="pr-card">
-        <div class="pr-banner">Nouveau record !</div>
+      <div class="pr-box">
         <div class="pr-ex">${esc(exName)}</div>
-        <div class="pr-val">${esc(main)}</div>
-        <div class="pr-gain">${esc(gain)}</div>
-        <button type="button" class="btn btn-primary pr-ok">Continuer</button>
+        <div class="pr-lbl">${label}</div>
+        <div class="pr-counter"><span class="pr-digits" aria-hidden="true"></span><span class="pr-unit">${unit}</span></div>
+        <div class="pr-gain">▲ +${fmt(gain)} ${unit}</div>
+        <div class="pr-stamp">Nouveau record</div>
+        <div class="pr-detail">${esc(detail)}</div>
+        <button type="button" class="btn pr-ok">Continuer</button>
       </div>`;
     document.body.appendChild(el);
-    if (sound) playSound();
-    if (navigator.vibrate) try { navigator.vibrate([30, 30, 30, 30, 30, 30, 60, 300, 120]); } catch { /* ignore */ }
-    let timer;
+    const digits = el.querySelector('.pr-digits');
+    const fromText = fmt(from), toText = fmt(to);
+    paintDigits(digits, fromText, null);
+    if (navigator.vibrate) try { navigator.vibrate([10, 60, 10, 60, 10, 60, 10, 200, 80]); } catch { /* ignore */ }
+    const c = sound ? ctx() : null;
+
+    let raf = 0, timer = 0, finished = false;
+    const end = () => {
+      if (finished) return; finished = true;
+      cancelAnimationFrame(raf);
+      paintDigits(digits, toText, fromText.padStart(toText.length, ' '));
+      el.classList.add('done');
+      if (c) setTimeout(() => stamp(c), reduced ? 0 : 380);
+    };
+    if (reduced) end();
+    else {
+      const dur = 1300, start = performance.now() + 350;
+      let last = fromText;
+      const step = (now) => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        const e = 1 - Math.pow(1 - t, 3);
+        const txt = fmt(reps ? Math.round(from + (to - from) * e) : round1(from + (to - from) * e));
+        if (txt !== last) { if (c) tick(c); last = txt; paintDigits(digits, txt, null); }
+        if (t < 1) raf = requestAnimationFrame(step); else end();
+      };
+      raf = requestAnimationFrame(step);
+    }
+
     const close = () => {
       if (!el.isConnected) return;
-      clearTimeout(timer);
+      cancelAnimationFrame(raf); clearTimeout(timer);
       el.classList.add('out');
       setTimeout(() => { el.remove(); resolve(); }, 300);
     };
     el.querySelector('.pr-ok').addEventListener('click', (e) => { e.stopPropagation(); close(); });
-    el.addEventListener('click', close);
-    timer = setTimeout(close, reduced ? 3500 : 6000);
+    el.addEventListener('click', () => (finished ? close() : end()));
+    timer = setTimeout(close, 7000);
   });
 }

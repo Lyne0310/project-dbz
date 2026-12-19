@@ -1,5 +1,5 @@
-import * as api from '../data/api.js?v=371';
-import { esc, errorMessage, enhancePasswordFields } from '../core/dom.js?v=371';
+import * as api from '../data/api.js?v=380';
+import { esc, errorMessage, enhancePasswordFields } from '../core/dom.js?v=380';
 
 const brand = `<div class="brand"><div class="brand-mark">P</div>project-dbz</div>`;
 

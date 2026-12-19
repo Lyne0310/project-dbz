@@ -546,12 +546,20 @@ with sync_playwright() as p:
     ok('aperçu des animations Super Saiyan / Ultra Instinct, son activable')
     page.click('[data-preview-pr]')
     expect(page.locator('.prup')).to_be_visible()
-    expect(page.locator('.prup .pr-val')).to_have_text('105 kg × 5')
-    for t, name in [(500, 'a-tremble'), (700, 'b-aura'), (500, 'c-flash'), (1100, 'd-carte')]:
+    expect(page.locator('.prup .pr-digits')).to_have_text('118,3')
+    for t, name in [(250, 'a-depart'), (650, 'b-defile'), (1600, 'c-tampon')]:
         page.wait_for_timeout(t); page.screenshot(path=f'{SHOTS}/13{name}-record.png')
+    expect(page.locator('.prup.done .pr-digits')).to_have_text('122,5')
+    expect(page.locator('.prup .pr-gain')).to_have_text('▲ +4,2 kg')
+    expect(page.locator('.prup .pr-detail')).to_have_text('Série : 105 kg × 5')
+    expect(page.locator('.prup .pr-tile.new')).to_have_count(3)   # 1[22,5] : 2, 2 et 5 ont changé
     page.locator('.prup .pr-ok').click()
     expect(page.locator('.prup')).to_have_count(0)
-    ok('aperçu de l’animation « nouveau record » (combattant en aura)')
+    page.click('[data-preview-pr]')
+    page.locator('.prup').click(position={'x': 20, 'y': 20})
+    expect(page.locator('.prup.done .pr-digits')).to_have_text('122,5')   # toucher = aller directement au résultat
+    page.locator('.prup .pr-ok').click()
+    ok('aperçu de l’animation « nouveau record » (compteur qui défile + tampon)')
     ok('thème appliqué depuis les paramètres compacts')
     page.click('[data-acc="account"] summary')
     expect(page.locator('[data-acc="account"] [data-logout]')).to_be_visible()

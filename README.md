@@ -87,6 +87,11 @@ Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `
 - 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
 - Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.
 
+## Version 3.8
+
+- Animation « nouveau record » refaite : compteur à tuiles qui défile de l'ancien au nouveau 1RM estimé (ou répétitions), chiffres modifiés en orange, gain en vert, tampon « Nouveau record ». Toucher l'écran va directement au résultat.
+- 3.7.1 : fenêtres larges (ajout d'exercice pendant la séance) centrées et pleine largeur sur téléphone.
+
 ## Version 3.7 — migration 007 à lancer
 
 - Nutrition : vraies photos à la place des pictogrammes. Aliments de base : photo libre de droits trouvée sur Wikipédia d'après le nom (mise en cache sur le téléphone) ; produits de marque : photo de l'emballage (Open Food Facts), aussi gardée dans le journal ; pictogramme en secours.

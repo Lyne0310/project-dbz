@@ -87,6 +87,10 @@ Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `
 - 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
 - Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.
 
+## Version 3.6
+
+- Fin de séance : si la séance lancée depuis une séance enregistrée a changé (exercice ajouté, séries en plus ou en moins, exercice sauté), proposition de mettre à jour la séance enregistrée, changement par changement (cases vertes). Rien n'est proposé s'il n'y a aucun changement.
+
 ## Version 3.5
 
 - Journal nutrition redessiné : grand anneau des calories (2e tour rouge en cas de dépassement), mini-anneaux protéines / glucides / lipides, repas en cartes repliables avec illustrations des aliments.

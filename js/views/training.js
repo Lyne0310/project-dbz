@@ -1,14 +1,14 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js?v=350';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=350';
-import { celebrate } from '../components/rank-up.js?v=350';
-import { showPR } from '../components/pr-up.js?v=350';
-import { icon } from '../core/icons.js?v=350';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=350';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=350';
-import { personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=350';
-import { formatShort } from '../logic/dates.js?v=350';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=350';
+import * as api from '../data/api.js?v=360';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=360';
+import { celebrate } from '../components/rank-up.js?v=360';
+import { showPR } from '../components/pr-up.js?v=360';
+import { icon } from '../core/icons.js?v=360';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=360';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=360';
+import { templateChanges, applyTemplateChanges, personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=360';
+import { formatShort } from '../logic/dates.js?v=360';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=360';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };
@@ -648,8 +648,38 @@ async function finish(view, live) {
     else toast('Séance terminée et enregistrée', 'success');
     await reloadTraining();
     reloadGamification().catch(() => {});
+    await offerTemplateUpdate(live).catch((e) => toast(errorMessage(e), 'error'));
     syncRanks().then((promos) => promos.length && celebrate(promos, { sound: !!state.profile?.rank_sound })).catch(() => {});
   } catch (e) { toast(errorMessage(e), 'error'); }
+}
+
+/** Après la séance : proposer de mettre à jour la séance enregistrée, seulement s'il y a eu des changements */
+async function offerTemplateUpdate(live) {
+  const tpl = state.templates.find((t) => t.id === live.template_id);
+  if (!tpl) return;
+  const sets = state.sets.filter((x) => x.session_id === live.id);
+  const changes = templateChanges(tpl, sets);
+  if (!changes.length) return;
+  const plural = (n) => `${n} série${n > 1 ? 's' : ''}`;
+  const label = (c) => (c.type === 'added' ? `<span class="tc-sub add">+ exercice ajouté · ${plural(c.sets)}</span>`
+    : c.type === 'sets' ? `<span class="tc-sub sets">${c.from} → ${plural(c.to)}</span>`
+      : '<span class="tc-sub del">pas fait · retirer de la séance</span>');
+  const body = `<p class="modal-text">Ta séance a changé par rapport à ce qui était prévu. Coche ce que tu veux garder pour la prochaine fois.</p>
+    <div class="tpl-changes">${changes.map((c, i) => `
+      <label class="tpl-change"><input type="checkbox" name="c${i}" ${c.type === 'removed' ? '' : 'checked'}>
+        <span class="tc-box" aria-hidden="true"></span>
+        <span class="tc-text"><span class="tc-name">${esc(c.name)}</span>${label(c)}</span></label>`).join('')}</div>`;
+  const chosen = await openModal({
+    title: `Mettre à jour « ${tpl.name} » ?`, body,
+    actions: [
+      { label: 'Garder telle quelle', value: null },
+      { label: 'Mettre à jour', kind: 'btn-primary', submit: true, handler: (form) => changes.filter((_, i) => form[`c${i}`].checked) },
+    ],
+  });
+  if (!chosen || !chosen.length) return;
+  await api.saveTemplate({ id: tpl.id, name: tpl.name, notes: tpl.notes, position: tpl.position }, applyTemplateChanges(tpl, chosen, sets));
+  await reloadTraining();
+  toast(`Séance « ${tpl.name} » mise à jour`, 'success');
 }
 
 async function abandon(view, live) {

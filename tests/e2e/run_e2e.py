@@ -367,6 +367,16 @@ with sync_playwright() as p:
     expect(page.get_by_text('Terminer la séance ?')).to_be_visible()
     page.locator('dialog.modal button[type=submit]').click()
     expect(page.locator('.toast', has_text='+30 XP')).to_be_visible()
+    dlg = page.locator('dialog.modal', has=page.locator('.tpl-changes'))
+    expect(dlg).to_be_visible()
+    print('   changements proposés :', dlg.locator('.tpl-change').all_inner_texts())
+    page.screenshot(path=f'{SHOTS}/14-maj-seance-mobile.png')
+    box = dlg.locator('.tpl-change .tc-box').first
+    assert box.evaluate("e => getComputedStyle(e).backgroundColor") == 'rgb(34, 197, 94)'   # coché = vert
+    dlg.get_by_role('button', name='Mettre à jour').click()
+    expect(dlg).to_have_count(0)
+    expect(page.locator('.toast', has_text='mise à jour')).to_be_visible()
+    ok('fin de séance : mise à jour proposée (case cochée en vert) et enregistrée')
     n_before = len(celebrations); dismiss_rankup(page, 900)
     assert len(celebrations) == n_before, celebrations   # pas de deuxième animation pour le même rang
     ok('séance terminée : +30 XP')

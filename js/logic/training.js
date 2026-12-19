@@ -1,5 +1,5 @@
 // Calculs d'entraînement : 1RM estimé, dernières performances, semaine, résumés.
-import { addDays, isoDow, todayIn } from './dates.js?v=350';
+import { addDays, isoDow, todayIn } from './dates.js?v=360';
 
 /** 1RM estimé (formule d'Epley), uniquement pour 1 à 12 répétitions réussies */
 export function e1rm(weight, reps) {
@@ -149,4 +149,51 @@ export function personalRecord(set, sessions, sets) {
   const prev = Math.max(...prevs);
   const reps = Number(set.reps);
   return reps > prev ? { kind: 'reps', value: reps, prev, weight: 0, reps } : null;
+}
+
+/**
+ * Différences entre une séance enregistrée (modèle) et ce qui a été réellement fait.
+ * sets = séries validées de la séance. Retourne une liste de changements :
+ * { type: 'added', exercise_id, name, sets, reps } | { type: 'sets', exercise_id, name, from, to } | { type: 'removed', exercise_id, name, from }
+ */
+export function templateChanges(template, sets) {
+  if (!template) return [];
+  const done = sets.filter((s) => s.done).sort((a, b) => a.exercise_order - b.exercise_order || a.set_order - b.set_order);
+  const groups = new Map();
+  for (const s of done) {
+    if (!groups.has(s.exercise_id)) groups.set(s.exercise_id, { name: s.exercise_name, sets: [] });
+    groups.get(s.exercise_id).sets.push(s);
+  }
+  const inTpl = new Set(template.exercises.map((e) => e.exercise_id));
+  const out = [];
+  for (const e of template.exercises) {
+    const n = groups.get(e.exercise_id)?.sets.length || 0;
+    if (!n) out.push({ type: 'removed', exercise_id: e.exercise_id, name: e.exercise_name, from: e.target_sets || null });
+    else if (e.target_sets && n !== Number(e.target_sets)) out.push({ type: 'sets', exercise_id: e.exercise_id, name: e.exercise_name, from: Number(e.target_sets), to: n });
+  }
+  for (const [id, g] of groups) {
+    if (inTpl.has(id)) continue;
+    const reps = g.sets.map((s) => Number(s.reps)).filter((r) => r > 0);
+    const lo = reps.length ? Math.min(...reps) : null, hi = reps.length ? Math.max(...reps) : null;
+    out.push({ type: 'added', exercise_id: id, name: g.name, sets: g.sets.length, reps: lo === null ? null : lo === hi ? String(lo) : `${lo}-${hi}` });
+  }
+  return out;
+}
+
+/** Nouvelle liste d'exercices du modèle après application des changements choisis */
+export function applyTemplateChanges(template, changes, sets) {
+  let list = template.exercises.map((e) => ({ ...e }));
+  for (const c of changes) {
+    if (c.type === 'removed') list = list.filter((e) => e.exercise_id !== c.exercise_id);
+    if (c.type === 'sets') list = list.map((e) => (e.exercise_id === c.exercise_id ? { ...e, target_sets: c.to } : e));
+  }
+  // ordre réel de la séance, pour placer les exercices ajoutés au bon endroit
+  const order = [...new Set(sets.filter((s) => s.done).sort((a, b) => a.exercise_order - b.exercise_order).map((s) => s.exercise_id))];
+  for (const c of changes.filter((x) => x.type === 'added')) {
+    const item = { exercise_id: c.exercise_id, exercise_name: c.name, target_sets: c.sets, target_reps: c.reps, show_rpe: true, show_tempo: false };
+    const before = order.slice(0, order.indexOf(c.exercise_id)).reverse().find((id) => list.some((e) => e.exercise_id === id));
+    const at = before ? list.findIndex((e) => e.exercise_id === before) + 1 : 0;
+    list.splice(at, 0, item);
+  }
+  return list;
 }

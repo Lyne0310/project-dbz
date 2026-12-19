@@ -1,14 +1,14 @@
 // PROGRESSION — niveau, composition corporelle, progression par exercice, historique des séances
-import { emblemSVG } from '../components/emblem.js?v=350';
-import * as api from '../data/api.js?v=350';
-import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks, refreshRanks } from '../core/store.js?v=350';
-import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=350';
-import { icon } from '../core/icons.js?v=350';
-import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=350';
-import { levelProgress, xpForLevel } from '../logic/xp.js?v=350';
-import { formatShort, formatLong } from '../logic/dates.js?v=350';
-import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=350';
-import { lineChartHTML } from '../components/line-chart.js?v=350';
+import { emblemSVG } from '../components/emblem.js?v=360';
+import * as api from '../data/api.js?v=360';
+import { state, subscribe, emit, today, tz, xpTotal, reloadGamification, reloadTraining, allRankStatuses, syncRanks, refreshRanks } from '../core/store.js?v=360';
+import { RANKS, FAMILIES, unitLabel } from '../logic/ranks.js?v=360';
+import { icon } from '../core/icons.js?v=360';
+import { esc, toast, openModal, confirmDialog, errorMessage } from '../core/dom.js?v=360';
+import { levelProgress, xpForLevel } from '../logic/xp.js?v=360';
+import { formatShort, formatLong } from '../logic/dates.js?v=360';
+import { exerciseHistory, summarizeSession, finishedSessions, sessionDay, setLabel } from '../logic/training.js?v=360';
+import { lineChartHTML } from '../components/line-chart.js?v=360';
 
 const METRICS = {
   weight_kg: { label: 'Poids', unit: 'kg' },

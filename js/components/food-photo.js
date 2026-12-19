@@ -3,9 +3,9 @@
 // - produit de marque : la photo de l'emballage (Open Food Facts) ;
 // - aliment de base (CIQUAL) : une photo libre de droits trouvée sur Wikipédia d'après le nom.
 // Si rien ne charge, le pictogramme reste affiché.
-import { esc } from '../core/dom.js?v=370';
-import { foodEmoji } from '../logic/food-illus.js?v=370';
-import { state } from '../core/store.js?v=370';
+import { esc } from '../core/dom.js?v=371';
+import { foodEmoji } from '../logic/food-illus.js?v=371';
+import { state } from '../core/store.js?v=371';
 
 // Termes de recherche plus précis que le nom (sinon « Poulet » donnerait l'animal)
 const TERMS = [

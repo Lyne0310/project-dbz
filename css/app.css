@@ -390,7 +390,8 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 .modal-text { margin: 0; color: var(--muted); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px 20px; flex-wrap: wrap; }
 @media (max-width: 559px) {
-  .modal { width: 100vw; max-width: 100vw; margin: auto 0 0; max-height: 92vh; }
+  .modal, .modal.modal-wide { width: 100vw; max-width: 100vw; margin: auto 0 0; max-height: 92vh; }
+  .modal-body > * { min-width: 0; }
   .modal-inner { border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); animation-name: sheetIn; }
   @keyframes sheetIn { from { transform: translateY(40px); opacity: 0; } }
   .modal-actions .btn { flex: 1; }

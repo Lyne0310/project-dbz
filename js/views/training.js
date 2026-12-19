@@ -1,14 +1,14 @@
 // ENTRAÎNEMENT — séances (modèles), bibliothèque d'exercices, séance en direct
-import * as api from '../data/api.js?v=370';
-import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=370';
-import { celebrate } from '../components/rank-up.js?v=370';
-import { showPR } from '../components/pr-up.js?v=370';
-import { icon } from '../core/icons.js?v=370';
-import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=370';
-import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=370';
-import { templateChanges, applyTemplateChanges, personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=370';
-import { formatShort } from '../logic/dates.js?v=370';
-import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=370';
+import * as api from '../data/api.js?v=371';
+import { state, subscribe, tz, reloadTraining, reloadGamification, syncRanks, refreshRanks, recheckLiveRanks } from '../core/store.js?v=371';
+import { celebrate } from '../components/rank-up.js?v=371';
+import { showPR } from '../components/pr-up.js?v=371';
+import { icon } from '../core/icons.js?v=371';
+import { esc, toast, openModal, confirmDialog, errorMessage, floatReward } from '../core/dom.js?v=371';
+import { loadLibrary, getExercise, imageUrl, metricOf, METRIC_FIELDS } from '../logic/exercises.js?v=371';
+import { templateChanges, applyTemplateChanges, personalRecord, lastPerformance, setLabel, sessionDay, finishedSessions, SET_TYPES, activeSeconds, fmtClock } from '../logic/training.js?v=371';
+import { formatShort } from '../logic/dates.js?v=371';
+import { pickExercises, showExerciseDetail, filtersHTML, bindFilters, resultsHTML } from '../components/exercise-picker.js?v=371';
 
 const TEMPO_RE = /^[0-9X]{1,2}([-/ ]?[0-9X]{1,2}){0,3}$/;
 const TYPE_SHORT = { normale: 'Norm.', degressive: 'Dégr.', ratee: 'Ratée' };

@@ -1,8 +1,8 @@
 // État global de l'application + notifications de changement.
-import * as api from '../data/api.js?v=370';
-import { todayIn, addDays, ageFromBirthDate } from '../logic/dates.js?v=370';
-import { RANKED, RANKS, rankStatus } from '../logic/ranks.js?v=370';
-import { setCustomPhotos } from '../logic/exercises.js?v=370';
+import * as api from '../data/api.js?v=371';
+import { todayIn, addDays, ageFromBirthDate } from '../logic/dates.js?v=371';
+import { RANKED, RANKS, rankStatus } from '../logic/ranks.js?v=371';
+import { setCustomPhotos } from '../logic/exercises.js?v=371';
 
 const listeners = new Set();
 

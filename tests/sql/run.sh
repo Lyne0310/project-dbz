@@ -20,3 +20,5 @@ fresh e; for f in 001_init 002_grants 003_entrainement 004_nutrition_seances 005
 $P -d t_e -f "$D/test_005.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|PASSÉS"
 fresh f; for f in 001_init 002_grants 003_entrainement 004_nutrition_seances 005_rangs 006_rangs_v2; do $P -d t_f -f "$M/$f.sql"; done
 $P -d t_f -f "$D/test_006.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|PASSÉS"
+fresh g; for f in 001_init 002_grants 003_entrainement 004_nutrition_seances 005_rangs 006_rangs_v2 007_photos_aliments; do $P -d t_g -f "$M/$f.sql"; done
+$P -d t_g -f "$D/test_007.sql" 2>&1 | grep -E "OK|ÉCHEC|ERROR|PASSÉS"

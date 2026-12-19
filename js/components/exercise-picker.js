@@ -1,9 +1,10 @@
 // Sélecteur d'exercices (recherche + filtres sport / muscle) et fiche exercice.
-import { icon } from '../core/icons.js?v=360';
-import { esc, openModal, toast, errorMessage, confirmDialog } from '../core/dom.js?v=360';
-import * as api from '../data/api.js?v=360';
-import { state } from '../core/store.js?v=360';
-import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl, hasCustomPhoto, setCustomPhotos } from '../logic/exercises.js?v=360';
+import { resizePhoto } from '../core/image.js?v=370';
+import { icon } from '../core/icons.js?v=370';
+import { esc, openModal, toast, errorMessage, confirmDialog } from '../core/dom.js?v=370';
+import * as api from '../data/api.js?v=370';
+import { state } from '../core/store.js?v=370';
+import { loadLibrary, filterExercises, SPORTS, MUSCLES, imageUrl, hasCustomPhoto, setCustomPhotos } from '../logic/exercises.js?v=370';
 
 const LIMIT = 60;
 
@@ -94,24 +95,6 @@ export async function pickExercises({ title = 'Ajouter des exercices', multi = t
   });
 }
 
-/** Réduit une photo (≤ 900 px, JPEG) pour l'enregistrer dans le compte */
-function resizePhoto(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const max = 900, r = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      let q = 0.8, data = c.toDataURL('image/jpeg', q);
-      while (data.length > 390000 && q > 0.35) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-      URL.revokeObjectURL(img.src);
-      resolve(data);
-    };
-    img.onerror = () => reject(new Error('Image illisible'));
-    img.src = URL.createObjectURL(file);
-  });
-}
 
 export function showExerciseDetail(e) {
   const i0 = imageUrl(e, 0), i1 = imageUrl(e, 1);

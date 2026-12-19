@@ -1,6 +1,6 @@
 // Animation plein écran lors d'un nouveau rang (uniquement au moment du déblocage).
-import { esc, toast, prefersReducedMotion } from '../core/dom.js?v=360';
-import { emblemSVG } from './emblem.js?v=360';
+import { esc, toast, prefersReducedMotion } from '../core/dom.js?v=370';
+import { emblemSVG } from './emblem.js?v=370';
 
 const EPIC = new Set(['saiyan', 'ssj', 'ui']);
 

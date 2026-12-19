@@ -87,6 +87,12 @@ Après chaque modification : `python3 tools/bump_version.py <numéro>` (ajoute `
 - 5 thèmes clairs illustrés : Rose poudré (cœurs), Lavande (brins), Pêche (fruits), Sakura (fleurs), Licorne (licornes, étoiles, arc-en-ciel). Motifs dans `icons/decor/`, colorés par l'accent du thème.
 - Sections repliables : le titre reste visible en haut pendant le défilement, on peut fermer sans remonter.
 
+## Version 3.7 — migration 007 à lancer
+
+- Nutrition : vraies photos à la place des pictogrammes. Aliments de base : photo libre de droits trouvée sur Wikipédia d'après le nom (mise en cache sur le téléphone) ; produits de marque : photo de l'emballage (Open Food Facts), aussi gardée dans le journal ; pictogramme en secours.
+- Photo pour ses propres aliments : à la création, ou depuis « Mes aliments » (bouton appareil photo) pour l'ajouter, la changer ou la retirer. Photo réduite automatiquement (≤ 600 px).
+- `supabase/migrations/007_photos_aliments.sql` : colonnes `custom_foods.image_data` et `food_logs.image_url`. L'appli fonctionne sans, mais les photos perso ne sont enregistrées qu'après la migration.
+
 ## Version 3.6
 
 - Fin de séance : si la séance lancée depuis une séance enregistrée a changé (exercice ajouté, séries en plus ou en moins, exercice sauté), proposition de mettre à jour la séance enregistrée, changement par changement (cases vertes). Rien n'est proposé s'il n'y a aucun changement.

@@ -1,7 +1,7 @@
 // Couche d'accès aux données : TOUTES les lectures / écritures passent ici.
 // Les vues n'appellent jamais Supabase directement.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=360';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, isConfigured as cfgOk } from '../config.js?v=370';
 
 export const isConfigured = cfgOk;
 
@@ -210,29 +210,50 @@ export async function insertSets(rows) {
 }
 
 /* ---------------- Journal alimentaire ---------------- */
-const FOOD_COLS = 'id,day,meal,source,source_id,name,brand,quantity,unit,unit_grams,kcal_100,protein_100,carbs_100,fat_100,fiber_100,created_at';
+// Compatibilité : tant que la migration 007 (photos) n'est pas lancée, on travaille sans les colonnes photo.
+let photoCols = true;
+const isMissingPhotoCol = (e) => photoCols && /image_(url|data)/.test(`${e?.message || ''} ${e?.details || ''}`) && ['42703', 'PGRST204', 'PGRST100'].includes(e?.code);
+async function compat(run) {
+  try { return await run(photoCols); } catch (e) {
+    if (!isMissingPhotoCol(e)) throw e;
+    photoCols = false;
+    return run(false);
+  }
+}
+export const photosAvailable = () => photoCols;
+const FOOD_BASE = 'id,day,meal,source,source_id,name,brand,quantity,unit,unit_grams,kcal_100,protein_100,carbs_100,fat_100,fiber_100,created_at';
+const foodCols = (p) => (p ? `${FOOD_BASE},image_url` : FOOD_BASE);
+const strip = (row, key, p) => { if (p) return row; const { [key]: _, ...rest } = row; return rest; };
 export async function fetchFoodLogs(day) {
-  return unwrap(await client().from('food_logs').select(FOOD_COLS).eq('day', day).order('created_at'));
+  return compat(async (p) => unwrap(await client().from('food_logs').select(foodCols(p)).eq('day', day).order('created_at')));
 }
 export async function fetchRecentFoods() {
-  return unwrap(await client().from('food_logs').select(FOOD_COLS).order('created_at', { ascending: false }).limit(200));
+  return compat(async (p) => unwrap(await client().from('food_logs').select(foodCols(p)).order('created_at', { ascending: false }).limit(200)));
 }
 export async function addFoodLog(row) {
-  return unwrap(await client().from('food_logs').insert(row).select(FOOD_COLS).single());
+  return compat(async (p) => unwrap(await client().from('food_logs').insert(strip(row, 'image_url', p)).select(foodCols(p)).single()));
 }
 export async function updateFoodLog(id, patch) {
-  return unwrap(await client().from('food_logs').update(patch).eq('id', id).select(FOOD_COLS).single());
+  return compat(async (p) => unwrap(await client().from('food_logs').update(strip(patch, 'image_url', p)).eq('id', id).select(foodCols(p)).single()));
 }
 export async function deleteFoodLog(id) {
   const { error } = await client().from('food_logs').delete().eq('id', id);
   if (error) throw error;
 }
-const CF_COLS = 'id,name,brand,kcal_100,protein_100,carbs_100,fat_100,fiber_100,unit_label,unit_grams';
+const CF_BASE = 'id,name,brand,kcal_100,protein_100,carbs_100,fat_100,fiber_100,unit_label,unit_grams';
+const cfCols = (p) => (p ? `${CF_BASE},image_data` : CF_BASE);
 export async function fetchCustomFoods() {
-  return unwrap(await client().from('custom_foods').select(CF_COLS).order('name'));
+  return compat(async (p) => unwrap(await client().from('custom_foods').select(cfCols(p)).order('name')));
 }
 export async function createCustomFood(row) {
-  return unwrap(await client().from('custom_foods').insert(row).select(CF_COLS).single());
+  return compat(async (p) => unwrap(await client().from('custom_foods').insert(strip(row, 'image_data', p)).select(cfCols(p)).single()));
+}
+export async function updateCustomFood(id, patch) {
+  if (!photoCols) throw new Error('Photos pas encore activées : lancez la migration 007 dans Supabase.');
+  return compat(async (p) => {
+    if (!p) throw new Error('Photos pas encore activées : lancez la migration 007 dans Supabase.');
+    return unwrap(await client().from('custom_foods').update(patch).eq('id', id).select(cfCols(p)).single());
+  });
 }
 export async function deleteCustomFood(id) {
   const { error } = await client().from('custom_foods').delete().eq('id', id);

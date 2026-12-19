@@ -33,7 +33,18 @@ def off_route(route):
     res = [p for p in OFF_DB if all(w in p['product_name_fr'].lower() for w in words)]
     route.fulfill(body=_json.dumps({'products': res}), content_type='application/json', headers={'Access-Control-Allow-Origin': '*'})
 
+IMG = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixture-food.jpg'), 'rb').read()
+WIKI_CALLS = []
+def wiki_route(route):
+    from urllib.parse import urlparse, parse_qs
+    term = parse_qs(urlparse(route.request.url).query).get('gsrsearch', [''])[0]
+    WIKI_CALLS.append(term)
+    body = {'query': {'pages': {'1': {'index': 1, 'title': term, 'thumbnail': {'source': 'https://upload.wikimedia.org/fake/' + term.replace(' ', '_') + '.jpg'}}}}}
+    route.fulfill(body=_json.dumps(body), content_type='application/json', headers={'Access-Control-Allow-Origin': '*'})
+
 def setup(ctx):
+    ctx.route(re.compile(r'https://fr\.wikipedia\.org/w/api\.php.*'), wiki_route)
+    ctx.route(re.compile(r'https://(upload\.wikimedia\.org|images\.openfoodfacts\.org)/.*'), lambda r: r.fulfill(body=IMG, content_type='image/jpeg'))
     ctx.route(re.compile(r'.*/js/data/api\.js(\?v=[\w.-]+)?$'), lambda r: r.fulfill(body=FAKE, content_type='text/javascript'))
     ctx.route(re.compile(r'https://world\.openfoodfacts\.org/.*'), off_route)
     ctx.route(re.compile(r'https://(fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/gh)/.*'), lambda r: r.abort())
@@ -176,6 +187,8 @@ with sync_playwright() as p:
     cols = page.evaluate("getComputedStyle(document.querySelector('.food-grid')).gridTemplateColumns.split(' ').length")
     assert cols == 2, cols
     ok('recherche d’aliments plein écran : grandes cartes illustrées, 2 colonnes, aucun débordement')
+    expect(m.locator('.food-card').first.locator('.fthumb img')).to_have_attribute('src', re.compile(r'upload\.wikimedia\.org/fake/haricot_vert'))
+    ok('aliments de base : vraie photo (Wikipédia), terme de recherche adapté')
     m.locator('[data-close]').click()
     expect(page.locator('dialog.modal')).to_have_count(0)
     ok('base CIQUAL (3 484 aliments) : résultats instantanés, sans accents')
@@ -203,12 +216,33 @@ with sync_playwright() as p:
     page.click('[data-add-food="collation"]')
     m = page.locator('dialog.modal').last
     m.locator('[data-mode="new"]').click()
+    m.locator('[data-cf-file]').set_input_files(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixture-food.jpg'))
+    expect(m.locator('[data-cf-prev] img')).to_have_attribute('src', re.compile(r'^data:image/jpeg;base64,'))
     m.locator('[name=cf_name]').fill('Barre maison'); m.locator('[name=cf_kcal]').fill('400'); m.locator('[name=cf_p]').fill('20'); m.locator('[name=cf_c]').fill('45'); m.locator('[name=cf_f]').fill('14')
     m.locator('[data-cf-save]').click()
     q = page.locator('dialog.modal').last
     q.locator('input[name=q]').fill('50'); q.locator('button[type=submit]').click()
     expect(page.locator('[data-meal="collation"] .food-item')).to_contain_text('Barre maison')
-    ok('aliment personnalisé créé et ajouté')
+    expect(page.locator('[data-meal="collation"] .food-item .fthumb img')).to_have_attribute('src', re.compile(r'^data:image/jpeg'))
+    ok('aliment personnalisé créé avec sa photo et ajouté')
+    page.click('[data-add-food="collation"]')
+    m = page.locator('dialog.modal').last
+    m.locator('[data-mode="mine"]').click()
+    m.locator('[data-cf-photo]').first.click()
+    ph = page.locator('dialog.modal').last
+    expect(ph).to_contain_text('Photo · Barre maison')
+    ph.get_by_role('button', name='Retirer la photo').click()
+    expect(page.locator('.toast', has_text='Photo retirée')).to_be_visible()
+    expect(m.locator('.food-card').first.locator('.fthumb img')).to_have_count(0)
+    m.locator('[data-cf-photo]').first.click()
+    ph = page.locator('dialog.modal').last
+    ph.locator('[data-cf-file]').set_input_files(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixture-food.jpg'))
+    expect(ph.locator('[data-cf-prev] img')).to_be_visible()
+    ph.get_by_role('button', name='Enregistrer').click()
+    expect(m.locator('.food-card').first.locator('.fthumb img')).to_be_visible()
+    page.screenshot(path=f'{SHOTS}/15-mes-aliments-photo.png')
+    m.locator('[data-close]').click()
+    ok('photo d’un aliment perso : retirer puis ajouter depuis « Mes aliments »')
     add_food('diner', 'riz', 'Taureau Ailé', '900')
     expect(page.locator('[data-gauge="kcal"]')).to_have_class(re.compile('over'))
     expect(page.locator('[data-gauge="kcal"]')).to_contain_text('Objectif dépassé')

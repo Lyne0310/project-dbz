@@ -1,13 +1,14 @@
 // NUTRITION — journal alimentaire, jauges, besoins journaliers, eau
-import * as api from '../data/api.js?v=360';
-import { state, subscribe, emit, today } from '../core/store.js?v=360';
-import { icon } from '../core/icons.js?v=360';
-import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=360';
-import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=360';
-import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=360';
-import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=360';
-import { foodEmoji } from '../logic/food-illus.js?v=360';
-import { renderWaterCard } from '../components/water.js?v=360';
+import * as api from '../data/api.js?v=370';
+import { state, subscribe, emit, today } from '../core/store.js?v=370';
+import { icon } from '../core/icons.js?v=370';
+import { esc, toast, errorMessage, fmtLiters, openModal, confirmDialog } from '../core/dom.js?v=370';
+import { computeNeeds, NUTRITION_GOALS } from '../logic/nutrition.js?v=370';
+import { MEALS, UNITS, searchOFF, loadCiqual, ciqualStatus, searchLocal, nutrientsOf, totals, gauge } from '../logic/food.js?v=370';
+import { addDays, relativeDayLabel, formatLong } from '../logic/dates.js?v=370';
+import { foodThumb, hydrateFoodPhotos } from '../components/food-photo.js?v=370';
+import { resizePhoto } from '../core/image.js?v=370';
+import { renderWaterCard } from '../components/water.js?v=370';
 
 let sub = 'journal';
 let day = null;
@@ -148,7 +149,7 @@ function paintMeals(host, body) {
         ${open ? `<ul class="food-list">${items.map((f) => {
           const n = nutrientsOf(f);
           return `<li class="food-item" data-food="${f.id}" tabindex="0" role="button" aria-label="Modifier ${esc(f.name)}">
-            <span class="fi-emo" aria-hidden="true">${foodEmoji(f)}</span>
+            ${foodThumb(f, 'fi-emo')}
             <div class="food-main"><div class="food-name">${esc(f.name)}${f.brand ? ` <span class="muted">· ${esc(f.brand)}</span>` : ''}</div>
               <div class="food-meta">${Number(f.quantity).toLocaleString('fr-FR')} ${esc(UNITS[f.unit])}${f.unit === 'unite' ? ` (${Number(f.unit_grams).toLocaleString('fr-FR')} g/u)` : ''} · P ${n.protein} · G ${n.carbs} · L ${n.fat}</div></div>
             <b class="food-kcal">${n.kcal}<small> kcal</small></b>
@@ -157,6 +158,7 @@ function paintMeals(host, body) {
         <button class="btn btn-ghost btn-sm" data-add-food="${m.id}">${icon('plus', 15)} Ajouter un aliment</button>` : ''}
       </div>`;
   }).join('');
+  hydrateFoodPhotos(host);
   host.querySelectorAll('[data-toggle-meal]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.toggleMeal;
     if (openMeals.has(id)) openMeals.delete(id); else openMeals.add(id);
@@ -172,9 +174,8 @@ function paintMeals(host, body) {
 
 /* ----------------------- RECHERCHE / AJOUT D'ALIMENT ----------------------- */
 function foodRowHTML(f, i) {
-  const emo = foodEmoji(f);
   return `<li class="food-card" data-pick="${i}" role="button" tabindex="0">
-    <div class="fc-illus">${f.image ? `<img src="${esc(f.image)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${emo}'}))">` : `<span aria-hidden="true">${emo}</span>`}</div>
+    <div class="fc-illus">${foodThumb(f)}${f.source === 'custom' && state.customFoods.some((x) => x.id === f.id) ? `<button type="button" class="fc-photo-btn" data-cf-photo="${esc(f.id)}" aria-label="Photo de ${esc(f.name)}">${icon('camera', 15)}</button>` : ''}</div>
     <div class="fc-name">${esc(f.name)}</div>
     <div class="fc-kcal"><b>${Math.round(f.kcal_100)}</b> kcal <span class="faint">/ 100 g</span></div>
     <div class="fc-macros">P ${f.protein_100} · G ${f.carbs_100} · L ${f.fat_100}</div>
@@ -213,10 +214,17 @@ async function addFoodFlow(meal, body) {
         results = items;
         return items.length ? `<ul class="food-grid">${items.map(foodRowHTML).join('')}</ul>` : `<div class="empty"><p>${empty}</p></div>`;
       };
-      const bindPick = () => pane.querySelectorAll('[data-pick]').forEach((li) => {
-        li.addEventListener('click', () => close(results[Number(li.dataset.pick)]));
-        li.addEventListener('keydown', (e) => { if (e.key === 'Enter') close(results[Number(li.dataset.pick)]); });
-      });
+      const bindPick = () => {
+        hydrateFoodPhotos(pane);
+        pane.querySelectorAll('[data-cf-photo]').forEach((b) => b.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (await customPhotoDialog(b.dataset.cfPhoto)) paintPane();
+        }));
+        pane.querySelectorAll('[data-pick]').forEach((li) => {
+          li.addEventListener('click', () => close(results[Number(li.dataset.pick)]));
+          li.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === li) close(results[Number(li.dataset.pick)]); });
+        });
+      };
       const paintPane = () => {
         form.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
         if (mode === 'search') {
@@ -301,6 +309,13 @@ function customFoodForm() {
   const n = (name, label, req = false) => `<label class="field"><span>${label}${req ? '' : ' <span class="field-hint">facultatif</span>'}</span><input name="${name}" type="number" inputmode="decimal" min="0" step="0.1"></label>`;
   return `
     <div class="form-grid" style="margin-top:12px">
+      <div class="cf-photo-row">
+        <label class="cf-photo" data-cf-photo-pick>
+          <input type="file" accept="image/*" data-cf-file hidden>
+          <span class="cf-photo-prev" data-cf-prev>${icon('camera', 22)}</span>
+        </label>
+        <div class="muted small">Photo <span class="field-hint">facultatif</span><br>Prends l’aliment en photo ou choisis une image de ta galerie.</div>
+      </div>
       <label class="field"><span>Nom</span><input name="cf_name" maxlength="120" placeholder="Ex. Galette maison" autocomplete="off"></label>
       <label class="field"><span>Marque <span class="field-hint">facultatif</span></span><input name="cf_brand" maxlength="80"></label>
       <p class="muted small" style="margin:0">Valeurs pour 100 g (voir l’étiquette) :</p>
@@ -311,11 +326,22 @@ function customFoodForm() {
 }
 
 function bindCustomForm(pane, done) {
+  let photo = null;
+  const file = pane.querySelector('[data-cf-file]');
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0]; if (!f) return;
+    const err = pane.querySelector('[data-cf-err]');
+    try {
+      photo = await resizePhoto(f, { max: 600, maxChars: 190000 });
+      pane.querySelector('[data-cf-prev]').innerHTML = `<img src="${photo}" alt="Photo de l’aliment">`;
+      err.hidden = true;
+    } catch (e) { err.textContent = errorMessage(e); err.hidden = false; }
+  });
   pane.querySelector('[data-cf-save]').addEventListener('click', async () => {
     const v = (n) => { const x = pane.querySelector(`[name=${n}]`).value.trim().replace(',', '.'); return x === '' ? null : Number(x); };
     const err = pane.querySelector('[data-cf-err]');
     const name = pane.querySelector('[name=cf_name]').value.trim();
-    const row = { name, brand: pane.querySelector('[name=cf_brand]').value.trim() || null, kcal_100: v('cf_kcal'), protein_100: v('cf_p') ?? 0, carbs_100: v('cf_c') ?? 0, fat_100: v('cf_f') ?? 0, fiber_100: v('cf_fi'), unit_grams: v('cf_ug'), unit_label: v('cf_ug') ? 'unité' : null };
+    const row = { name, brand: pane.querySelector('[name=cf_brand]').value.trim() || null, kcal_100: v('cf_kcal'), protein_100: v('cf_p') ?? 0, carbs_100: v('cf_c') ?? 0, fat_100: v('cf_f') ?? 0, fiber_100: v('cf_fi'), unit_grams: v('cf_ug'), unit_label: v('cf_ug') ? 'unité' : null, image_data: photo };
     const bad = !name ? 'Donnez un nom à l’aliment.' : row.kcal_100 === null || row.kcal_100 > 900 ? 'Calories pour 100 g : entre 0 et 900.'
       : [row.protein_100, row.carbs_100, row.fat_100].some((x) => x < 0 || x > 100) ? 'Les macros pour 100 g doivent être entre 0 et 100.' : null;
     if (bad) { err.textContent = bad; err.hidden = false; return; }
@@ -325,6 +351,45 @@ function bindCustomForm(pane, done) {
       done({ ...saved, source: 'custom', source_id: saved.id });
     } catch (e) { err.textContent = errorMessage(e); err.hidden = false; }
   });
+}
+
+/** Ajouter, changer ou retirer la photo d'un aliment perso. Renvoie true si modifié. */
+async function customPhotoDialog(id) {
+  const cf = state.customFoods.find((x) => x.id === id);
+  if (!cf) return false;
+  let photo = cf.image_data || null;
+  const res = await openModal({
+    title: `Photo · ${cf.name}`,
+    body: `<label class="cf-photo big" data-cf-photo-pick>
+        <input type="file" accept="image/*" data-cf-file hidden>
+        <span class="cf-photo-prev" data-cf-prev>${photo ? `<img src="${photo}" alt="">` : icon('camera', 30)}</span>
+      </label>
+      <p class="muted small center" style="margin:8px 0 0">Touche le cadre pour prendre ou choisir une photo.</p>
+      <div class="form-msg error" data-cf-err hidden></div>`,
+    actions: [
+      ...(cf.image_data ? [{ label: 'Retirer la photo', kind: 'btn-danger-ghost', value: 'remove' }] : [{ label: 'Annuler', value: null }]),
+      { label: 'Enregistrer', kind: 'btn-primary', submit: true, handler: () => (photo && photo !== cf.image_data ? 'save' : null) },
+    ],
+    onMount: (form) => {
+      const file = form.querySelector('[data-cf-file]');
+      file.addEventListener('change', async () => {
+        const f = file.files?.[0]; if (!f) return;
+        const err = form.querySelector('[data-cf-err]');
+        try {
+          photo = await resizePhoto(f, { max: 600, maxChars: 190000 });
+          form.querySelector('[data-cf-prev]').innerHTML = `<img src="${photo}" alt="">`;
+          err.hidden = true;
+        } catch (e) { err.textContent = errorMessage(e); err.hidden = false; }
+      });
+    },
+  });
+  if (res !== 'save' && res !== 'remove') return false;
+  try {
+    const saved = await api.updateCustomFood(id, { image_data: res === 'remove' ? null : photo });
+    state.customFoods = state.customFoods.map((x) => (x.id === id ? { ...x, ...saved } : x));
+    toast(res === 'remove' ? 'Photo retirée' : 'Photo enregistrée', 'success', 1800);
+    return true;
+  } catch (e) { toast(errorMessage(e), 'error'); return false; }
 }
 
 /** Quantité + repas ; renvoie la ligne à enregistrer (ou null) */
@@ -337,6 +402,7 @@ function quantityDialog(food, { meal, entry = null } = {}) {
   return openModal({
     title: food.name,
     body: `
+      <div class="qd-photo">${foodThumb(food, 'big')}</div>
       ${food.brand ? `<p class="muted small" style="margin:0">${esc(food.brand)}</p>` : ''}
       <p class="muted small" style="margin:0">Pour 100 g : ${Math.round(food.kcal_100)} kcal · P ${food.protein_100} · G ${food.carbs_100} · L ${food.fat_100}</p>
       <div class="form-grid cols-2">
@@ -358,6 +424,7 @@ function quantityDialog(food, { meal, entry = null } = {}) {
           meal: f.meal.value, source: food.source, source_id: food.source_id ?? null, name: food.name, brand: food.brand ?? null,
           quantity: q, unit: u, unit_grams: u === 'unite' ? ug : (ug || null),
           kcal_100: food.kcal_100, protein_100: food.protein_100, carbs_100: food.carbs_100, fat_100: food.fat_100, fiber_100: food.fiber_100 ?? null,
+          image_url: food.image_url ?? (food.source === 'off' && /^https:\/\//.test(food.image || '') ? food.image.slice(0, 500) : null),
         };
       } },
     ],
@@ -369,6 +436,7 @@ function quantityDialog(food, { meal, entry = null } = {}) {
         f.querySelector('[data-preview]').innerHTML = preview(q, f.u.value, ug);
       };
       ['input', 'change'].forEach((ev) => f.addEventListener(ev, sync));
+      hydrateFoodPhotos(f);
       sync();
     },
   });

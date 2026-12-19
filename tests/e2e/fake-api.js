@@ -167,6 +167,7 @@ export async function updateFoodLog(id, patch) { const r = db.food.find((f) => f
 export async function deleteFoodLog(id) { db.food = db.food.filter((f) => f.id !== id); return delay(); }
 export async function fetchCustomFoods() { return delay(db.customFoods); }
 export async function createCustomFood(row) { const r = { ...row, id: uid() }; db.customFoods.push(r); return delay(r); }
+export async function updateCustomFood(id, patch) { const r = db.customFoods.find((f) => f.id === id); Object.assign(r, patch); return delay({ ...r }); }
 export async function deleteCustomFood(id) { db.customFoods = db.customFoods.filter((f) => f.id !== id); return delay(); }
 export async function fetchExercisePhotos() { return delay(db.photos); }
 export async function saveExercisePhoto(exercise_id, image_data) { db.photos = db.photos.filter((p) => p.exercise_id !== exercise_id).concat([{ exercise_id, image_data }]); return delay({ exercise_id }); }
